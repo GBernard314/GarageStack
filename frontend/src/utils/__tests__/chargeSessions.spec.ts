@@ -17,6 +17,7 @@ function session(fields: Partial<ChargeSession>): ChargeSession {
     endBatteryKwh: null,
     batteryEnergyGainedKwh: null,
     maxPowerKw: null,
+    rebuiltFromReport: false,
     ...fields,
   }
 }

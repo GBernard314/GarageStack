@@ -54,6 +54,7 @@
     "energyUsedSincePreviousCharge": "Verbruik sinds laatste laadsessie",
     "consumptionSincePreviousCharge": "Verbruik sinds laatste laadsessie",
     "noPowerData": "Voor deze sessie zijn geen laadvermogensmetingen opgeslagen.",
+    "rebuiltFromReport": "Opnieuw opgebouwd uit het laadrapport van de auto; de laadstatus is niet waargenomen.",
     "notReported": "Niet gemeld",
     "empty": "Er zijn nog geen laadsessies beschikbaar.",
     "cardDesc": {

@@ -22,7 +22,8 @@ public sealed record ChargeSession(
     double? StartBatteryKwh,
     double? EndBatteryKwh,
     double? BatteryEnergyGainedKwh,
-    double? MaxPowerKw);
+    double? MaxPowerKw,
+    bool RebuiltFromReport = false);
 
 public sealed record ChargeSessionPowerPoint(DateTime RecordedAt, double PowerKw);
 

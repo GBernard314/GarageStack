@@ -54,6 +54,7 @@
     "energyUsedSincePreviousCharge": "Energy used since last charge",
     "consumptionSincePreviousCharge": "Consumption since last charge",
     "noPowerData": "No charging-power readings were recorded for this session.",
+    "rebuiltFromReport": "Rebuilt from the car's charging report; charging state was not observed.",
     "notReported": "Not reported",
     "empty": "No charge sessions are available yet.",
     "cardDesc": {

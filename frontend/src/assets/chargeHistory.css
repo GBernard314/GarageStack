@@ -199,6 +199,11 @@
   border-top: 1px solid var(--color-border);
 }
 
+.charge-history-rebuilt {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 .charge-history-detail__metrics {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

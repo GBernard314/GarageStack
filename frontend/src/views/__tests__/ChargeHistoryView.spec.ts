@@ -55,6 +55,7 @@ function session(startedAt: string, endedAt: string | null): ChargeSession {
     endBatteryKwh: 56,
     batteryEnergyGainedKwh: 28,
     maxPowerKw: 7.2,
+    rebuiltFromReport: false,
   }
 }
 

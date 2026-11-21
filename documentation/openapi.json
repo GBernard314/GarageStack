@@ -7018,6 +7018,10 @@
               "number"
             ],
             "format": "double"
+          },
+          "rebuiltFromReport": {
+            "type": "boolean",
+            "default": false
           }
         },
         "description": "One charge, rebuilt from the telemetry rows around it. The battery kWh figures are the gateway's\ndrivetrain/soc_kwh as reported: MG's nominal 72.5 kWh pack scaled by the state of charge on\nanything but a BEV series the gateway knows, so the browser decides whether to show them.\nThe power curve is fetched separately (ChargeSessionPowerPoint), only for the\nsession someone opens."

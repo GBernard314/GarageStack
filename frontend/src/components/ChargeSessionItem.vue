@@ -231,6 +231,9 @@ function toggle(): void {
     </button>
 
     <div v-if="expanded" :id="panelId" class="charge-history-detail">
+      <p v-if="session.rebuiltFromReport" class="charge-history-rebuilt text-sm text-muted">
+        {{ t('chargeHistory.rebuiltFromReport') }}
+      </p>
       <dl class="charge-history-detail__metrics">
         <div>
           <dt>{{ t('chargeHistory.distanceSincePreviousCharge') }}</dt>

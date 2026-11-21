@@ -54,6 +54,7 @@
     "energyUsedSincePreviousCharge": "Energia consumida desde a última carga",
     "consumptionSincePreviousCharge": "Consumo desde a última carga",
     "noPowerData": "Não há leituras de potência de carregamento registradas para esta sessão.",
+    "rebuiltFromReport": "Reconstruída a partir do relatório de carregamento do carro; o estado de carregamento não foi observado.",
     "notReported": "Não informado",
     "empty": "Ainda não há sessões de carregamento disponíveis.",
     "cardDesc": {

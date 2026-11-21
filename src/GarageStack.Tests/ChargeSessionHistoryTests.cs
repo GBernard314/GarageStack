@@ -109,6 +109,103 @@ public class ChargeSessionHistoryTests
     }
 
     [Fact]
+    public void Build_DoesNotRebuildSessionsFromReadingsWithoutChargingTopics()
+    {
+        var readings = new[]
+        {
+            Reading(0, soc: 35, hv: 20),
+            Reading(30, soc: 75, hv: 50),
+        };
+
+        Assert.False(ChargeSessionHistory.Applies("hev"));
+        Assert.Empty(ChargeSessionHistory.Build(readings));
+    }
+
+    [Fact]
+    public void Build_DoesNotDuplicateAReportedPairRepeatedAfterReconnect()
+    {
+        var start = T0;
+        var end = T0.AddMinutes(17);
+        var before = Reading(-10, soc: 35, hv: 22.78);
+        // The gateway keeps the last reported pair, so reconnecting can repeat it on later rows.
+        var firstReport = Reading(30, soc: 82, type: "1", hv: 52.97) with
+        {
+            ChargingLastStartAt = start,
+            ChargingLastEndAt = end,
+        };
+        var repeatedReport = Reading(60, soc: 83, type: "1", hv: 53.2) with
+        {
+            ChargingLastStartAt = start,
+            ChargingLastEndAt = end,
+        };
+
+        var session = Assert.Single(ChargeSessionHistory.Build([before, firstReport, repeatedReport]));
+
+        Assert.Equal(start, session.StartedAt);
+        Assert.Equal(end, session.EndedAt);
+        Assert.True(session.RebuiltFromReport);
+    }
+
+    [Fact]
+    public void Build_DoesNotRebuildAReportedPairWithoutARecentBeforeReading()
+    {
+        var oldBefore = Reading(
+            -(int)ChargeSessionHistory.SessionLookaround.TotalMinutes - 1,
+            soc: 35,
+            hv: 22.78);
+        var after = Reading(30, soc: 82, type: "1", hv: 52.97) with
+        {
+            ChargingLastStartAt = T0,
+            ChargingLastEndAt = T0.AddMinutes(17),
+        };
+
+        Assert.Empty(ChargeSessionHistory.Build([oldBefore, after]));
+    }
+
+    [Fact]
+    public void Build_DoesNotRebuildWhenAnObservedSessionSeparatesTheBeforeReadingAndReportedStart()
+    {
+        var before = Reading(-20, charging: true, soc: 35, hv: 22.78) with
+        {
+            ChargingLastStartAt = T0.AddMinutes(-20),
+        };
+        var observedEnd = Reading(5, charging: false, soc: 60, hv: 40) with
+        {
+            ChargingLastEndAt = T0.AddMinutes(-10),
+        };
+        var after = Reading(30, soc: 82, type: "1", hv: 52.97) with
+        {
+            ChargingLastStartAt = T0,
+            ChargingLastEndAt = T0.AddMinutes(17),
+        };
+
+        var sessions = ChargeSessionHistory.Build([before, observedEnd, after]);
+
+        var session = Assert.Single(sessions);
+        Assert.Equal(T0.AddMinutes(-20), session.StartedAt);
+        Assert.False(session.RebuiltFromReport);
+    }
+
+    [Fact]
+    public void Build_DoesNotDuplicateAReportedIntervalOverlappingAnObservedSession()
+    {
+        var readings = new[]
+        {
+            Reading(0, charging: true, soc: 40, type: "7") with { ChargingLastStartAt = T0 },
+            Reading(55, charging: false, soc: 60, type: "7") with
+            {
+                ChargingLastStartAt = T0.AddMinutes(5),
+                ChargingLastEndAt = T0.AddMinutes(55),
+            },
+        };
+
+        var session = Assert.Single(ChargeSessionHistory.Build(readings));
+
+        Assert.Equal(T0, session.StartedAt);
+        Assert.False(session.RebuiltFromReport);
+    }
+
+    [Fact]
     public void Build_KeepsOnlySessionsThatOverlapThePeriod()
     {
         List<ChargeSessionReading> readings =

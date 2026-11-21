@@ -34,6 +34,7 @@ const current: ChargeSession = {
   endBatteryKwh: 58,
   batteryEnergyGainedKwh: 29,
   maxPowerKw: 74.5,
+  rebuiltFromReport: false,
 }
 
 const previous: ChargeSession = {
@@ -44,6 +45,7 @@ const previous: ChargeSession = {
   odometerKm: 10000,
   endSocPercent: 85,
   endBatteryKwh: 61.6,
+  rebuiltFromReport: false,
 }
 
 function mountItem(
@@ -179,6 +181,14 @@ describe('ChargeSessionItem', () => {
     const wrapper = mountItem({ vehicleType: 'phev', configuredCapacityKwh: 20 })
 
     expect(wrapper.find('.charge-history-item__energy').text()).toBe('8.0 kWh')
+  })
+
+  it('identifies a session rebuilt from the car report', async () => {
+    const wrapper = mountItem(bev, { ...current, rebuiltFromReport: true })
+    await wrapper.find('.charge-history-item__toggle').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.charge-history-rebuilt').text()).toBe(en.chargeHistory.rebuiltFromReport)
   })
 
   it('leaves out what the car did not report', () => {

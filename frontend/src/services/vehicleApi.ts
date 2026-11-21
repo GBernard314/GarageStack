@@ -174,6 +174,7 @@ export interface ChargeSession {
    */
   batteryEnergyGainedKwh: number | null
   maxPowerKw: number | null
+  rebuiltFromReport: boolean
 }
 
 export interface ChargeSessionPowerPoint {
