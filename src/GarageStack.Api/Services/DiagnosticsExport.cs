@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using GarageStack.Api.Endpoints;
+using GarageStack.Core.Configuration;
 using GarageStack.Core.Helpers;
 using GarageStack.Core.Interfaces;
 using GarageStack.Core.Models;
@@ -24,6 +25,7 @@ internal sealed class DiagnosticsExport(
     GatewaySignInMonitor gatewaySignIn,
     DiagnosticsFeatures features,
     LogDirectories logs,
+    VehicleDefaults defaults,
     TimeProvider clock)
 {
     /// <summary>How far back the readings and the log entries go.</summary>
@@ -88,11 +90,11 @@ internal sealed class DiagnosticsExport(
             contents = new Dictionary<string, string>
             {
                 ["diagnostics.json"] = "This file: the version, the platform, which optional parts are switched on, the health checks and whether the gateway is signed in to the MG account",
-                ["cars/car-{n}/car.json"] = "What GarageStack knows about the car: model, series, detected drivetrain and the configuration codes the gateway reported",
+                ["cars/car-{n}/car.json"] = "What GarageStack knows about the car: model, series, detected drivetrain, the battery size set for it and the configuration codes the gateway reported",
                 ["cars/car-{n}/telemetry.csv"] = $"Every telemetry row of the last {Window.TotalDays:0} days, oldest first, without the position, elevation, speed and heading",
                 ["logs.txt"] = $"Warnings and errors of the API and the Worker from the last {Window.TotalDays:0} days, oldest first",
             },
-            removed = "VINs (each car is car-1, car-2, ...), licence plates, the MG account, email and IP addresses, the host and query of URLs, host names before a port, the name and groups of a single sign-in, the account name in file paths and anything that looks like a coordinate. Trips, places, notifications and settings are not included.",
+            removed = "VINs (each car is car-1, car-2, ...), licence plates, the MG account, email and IP addresses, the host and query of URLs, host names before a port, the name and groups of a single sign-in, the account name in file paths, anything that looks like a coordinate and the map tiles the logs name. Trips, places, notifications and settings are not included.",
         }, ct);
 
         for (var i = 0; i < cars.Count; i++)
@@ -104,11 +106,19 @@ internal sealed class DiagnosticsExport(
                 car.Model,
                 car.Series,
                 vehicleType = VehicleTypeHelper.GetVehicleType(car),
-                // Only the type: the rest of the car's settings are left out, as other settings are.
+                // The type and the battery size: the rest of the car's settings are left out, as other
+                // settings are.
                 vehicleTypeOverride = car.Settings?.VehicleType,
+                // What the user set for the car (null: never), and what counts, by that or else
+                // HV_BATTERY_CAPACITY_KWH. Null there: the size the car reports (HvTotalCapacityKwh).
+                hvBatteryCapacityKwhSetting = car.Settings?.HvBatteryCapacityKwh,
+                hvBatteryCapacityKwh = VehicleSettingsResolver.Resolve(car, defaults).HvBatteryCapacityKwh,
                 // What the user set (null: never) and what counts, by that or else the codes.
                 hasPowerTailgateSetting = car.HasPowerTailgate,
                 hasPowerTailgate = VehicleEquipment.HasPowerTailgate(car),
+                seatHeatingMaxLevel = VehicleEquipment.SeatHeatingMaxLevel(car),
+                hasSteeringWheelHeatingSetting = car.HasSteeringWheelHeating,
+                hasSteeringWheelHeating = VehicleEquipment.HasSteeringWheelHeating(car),
                 // Codes the gateway reports, scrubbed anyway: nothing promises what a new one holds.
                 configuration = SafeJson.TryDeserialize<Dictionary<string, string>>(car.ConfigJson)?
                     .ToDictionary(c => c.Key, c => redaction.Scrub(c.Value)),

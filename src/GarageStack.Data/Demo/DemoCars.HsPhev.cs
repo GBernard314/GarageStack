@@ -16,6 +16,10 @@ internal static partial class DemoCars
     {
         Vehicle = DemoVehicleRepository.SecondDemoVehicle,
         Seed = 7,
+        // The plug-in hybrid sends no distance since the last charge, so the dashboard shows it worked out.
+        ReportsDistanceSinceCharge = false,
+        // Nor a live electric range, like the HS in #570, so the dashboard shows it estimated.
+        ReportsLiveElectricRange = false,
         Home = HsHome,
         CurrentOdometerKm = 18243,
         CapacityKwh = 24.7,
@@ -26,6 +30,8 @@ internal static partial class DemoCars
         // A plug-in hybrid charges whenever it can, all the way.
         ChargeBelowPercent = 90,
         ChargeTargetPercent = 100,
+        // Like the HS in #570, it often charges on a timer unread, which the history rebuilds.
+        UnseenChargeEvery = 3,
         HomeChargerKw = 3.6,
         FuelTankLitres = 37,
         LitresPer100Km = 6.8,
@@ -35,6 +41,9 @@ internal static partial class DemoCars
         FrontTyreBar = 2.6,
         RearTyreBar = 2.5,
         AuxBatteryVolts = 12.4,
+        // A 12 V battery on its way out: three weeks of sinking, down past the warning level on
+        // cold nights, for the 12 V history to show what that looks like.
+        AuxBatteryWeakeningDays = 21,
         ChargingSchedule = ("23:00", "06:00"),
         BuildTrips = HsPhevTrips,
         // The latest trips are left unclassified this time, the oldest classified.

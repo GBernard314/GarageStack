@@ -2,6 +2,9 @@
 <html lang="en">
   <head>
     <!-- include head -->
+    <link rel="stylesheet" href="assets/vendor/photoswipe/photoswipe.css" />
+    <link rel="stylesheet" href="assets/lightbox.css" />
+    <script type="module" src="assets/lightbox.js"></script>
     <title>Screenshots: GarageStack</title>
     <meta
       name="description"
@@ -24,16 +27,30 @@
           <h1>Screenshots</h1>
           <p class="lead">
             Taken in demo mode, so the car, its trips and the addresses are sample data. Open one to
-            see it full size.
+            see it full size and zoom in; swipe or use the arrow keys for the next one.
           </p>
-          <nav class="chips" aria-label="On this page">
-            <a href="#computer">On a computer</a>
-            <a href="#phone">On a phone</a>
+          <nav class="page-toc" aria-labelledby="toc-title">
+            <p id="toc-title" class="eyebrow page-toc-title">On this page</p>
+            <a href="#computer">
+              <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#desktop" /></svg>
+              <span>On a computer</span>
+            </a>
+            <a href="#phone">
+              <svg class="icon" aria-hidden="true">
+                <use href="assets/icons.svg#mobile-screen-button" />
+              </svg>
+              <span>On a phone</span>
+            </a>
           </nav>
         </div>
       </header>
 
-      <section id="computer" class="section section-tight" aria-labelledby="computer-title">
+      <section
+        id="computer"
+        data-gallery
+        class="section section-tight"
+        aria-labelledby="computer-title"
+      >
         <div class="container">
           <h2 id="computer-title" class="gallery-title">On a computer</h2>
           <ul class="gallery">
@@ -58,7 +75,7 @@
                   <img
                     class="shot"
                     src="screenshots/desktop-dashboard-map-backdrop.webp"
-                    alt="The dashboard with the car's map across the whole page and the cards floating over it"
+                    alt="The dashboard with the car's map across the whole page and under the frosted menu, the cards floating over it"
                     width="1280"
                     height="800"
                     loading="lazy"
@@ -234,32 +251,17 @@
             </li>
             <li>
               <figure class="gallery-item">
-                <a href="screenshots/desktop-maintenance.webp">
+                <a href="screenshots/desktop-planner.webp">
                   <img
                     class="shot"
-                    src="screenshots/desktop-maintenance.webp"
-                    alt="Service items marked overdue, due soon, OK or not tracked yet"
+                    src="screenshots/desktop-planner.webp"
+                    alt="The climate schedules and the maintenance items, with Coming up beside them: the overdue service, the next climate runs and the APK"
                     width="1280"
                     height="800"
                     loading="lazy"
                   />
                 </a>
-                <figcaption>Maintenance</figcaption>
-              </figure>
-            </li>
-            <li>
-              <figure class="gallery-item">
-                <a href="screenshots/desktop-climate-schedules.webp">
-                  <img
-                    class="shot"
-                    src="screenshots/desktop-climate-schedules.webp"
-                    alt="A weekday climate schedule at 07:30 and a one-off front defrost, each with when it runs next"
-                    width="1280"
-                    height="800"
-                    loading="lazy"
-                  />
-                </a>
-                <figcaption>Climate schedules</figcaption>
+                <figcaption>Planner</figcaption>
               </figure>
             </li>
             <li>
@@ -309,6 +311,21 @@
             </li>
             <li>
               <figure class="gallery-item">
+                <a href="screenshots/desktop-notifications.webp">
+                  <img
+                    class="shot"
+                    src="screenshots/desktop-notifications.webp"
+                    alt="The notifications dialog with an Active and an Archived tab, each notification with buttons to archive or delete it"
+                    width="1280"
+                    height="800"
+                    loading="lazy"
+                  />
+                </a>
+                <figcaption>Notifications</figcaption>
+              </figure>
+            </li>
+            <li>
+              <figure class="gallery-item">
                 <a href="screenshots/desktop-login.webp">
                   <img
                     class="shot"
@@ -326,7 +343,7 @@
         </div>
       </section>
 
-      <section id="phone" class="section section-alt" aria-labelledby="phone-title">
+      <section id="phone" data-gallery class="section section-alt" aria-labelledby="phone-title">
         <div class="container">
           <h2 id="phone-title" class="gallery-title">On a phone</h2>
           <ul class="gallery gallery-phone">
@@ -512,32 +529,17 @@
             </li>
             <li>
               <figure class="gallery-item">
-                <a href="screenshots/mobile-maintenance.webp">
+                <a href="screenshots/mobile-planner.webp">
                   <img
                     class="shot"
-                    src="screenshots/mobile-maintenance.webp"
-                    alt="Service items marked overdue, due soon, OK or not tracked yet, on a phone"
+                    src="screenshots/mobile-planner.webp"
+                    alt="Coming up above the climate schedules and the maintenance, on a phone"
                     width="780"
                     height="1688"
                     loading="lazy"
                   />
                 </a>
-                <figcaption>Maintenance</figcaption>
-              </figure>
-            </li>
-            <li>
-              <figure class="gallery-item">
-                <a href="screenshots/mobile-climate-schedules.webp">
-                  <img
-                    class="shot"
-                    src="screenshots/mobile-climate-schedules.webp"
-                    alt="A weekday climate schedule at 07:30 and a one-off front defrost, each with when it runs next, on a phone"
-                    width="780"
-                    height="1688"
-                    loading="lazy"
-                  />
-                </a>
-                <figcaption>Climate schedules</figcaption>
+                <figcaption>Planner</figcaption>
               </figure>
             </li>
             <li>
@@ -587,6 +589,36 @@
             </li>
             <li>
               <figure class="gallery-item">
+                <a href="screenshots/mobile-menu.webp">
+                  <img
+                    class="shot"
+                    src="screenshots/mobile-menu.webp"
+                    alt="The menu open on a phone: the pages, then the car's connection, Refresh and the info button, Settings, and the account with its initials"
+                    width="780"
+                    height="1688"
+                    loading="lazy"
+                  />
+                </a>
+                <figcaption>The menu</figcaption>
+              </figure>
+            </li>
+            <li>
+              <figure class="gallery-item">
+                <a href="screenshots/mobile-notifications.webp">
+                  <img
+                    class="shot"
+                    src="screenshots/mobile-notifications.webp"
+                    alt="The notifications dialog on a phone, its tabs beside the title"
+                    width="780"
+                    height="1688"
+                    loading="lazy"
+                  />
+                </a>
+                <figcaption>Notifications</figcaption>
+              </figure>
+            </li>
+            <li>
+              <figure class="gallery-item">
                 <a href="screenshots/mobile-login.webp">
                   <img
                     class="shot"
@@ -601,6 +633,328 @@
               </figure>
             </li>
           </ul>
+        </div>
+      </section>
+      <!-- The finer points, folded away so the galleries above stay the main pages. -->
+      <section id="detail" data-gallery class="section" aria-label="More detail">
+        <div class="container">
+          <details class="gallery-more">
+            <summary>
+              <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#wifi" /></svg>
+              <span
+                >More detail: the connection, the data, the account, the 12V battery, longer climate
+                and the menu's status</span
+              >
+            </summary>
+            <p class="gallery-more-lead">
+              The dialogs behind the menu's status buttons and the account, climate kept on past the
+              car's own 10 minutes, and close-ups of the status buttons in each state they can show.
+            </p>
+            <ul class="gallery">
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/desktop-connection.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/desktop-connection.webp"
+                      alt="The Connection dialog: the car online and when it was last seen, the MG account, the GarageStack server and live updates"
+                      width="1280"
+                      height="800"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>Connection</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/desktop-data-details.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/desktop-data-details.webp"
+                      alt="The Data dialog a day after the car's last report: the fetched and reported times, the last report framed in amber, and a warning"
+                      width="1280"
+                      height="800"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>How fresh the data is</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/desktop-account.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/desktop-account.webp"
+                      alt="The Account dialog: the account's initials in a coloured circle, how it signed in and until when, the avatar colours, and Sign out other devices beside Log out"
+                      width="1280"
+                      height="800"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>Account</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/desktop-battery-12v.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/desktop-battery-12v.webp"
+                      alt="The 12V battery dialog: its lowest parked reading each day of the last month against a dashed warning line, then the lowest day, the days below the warning level and the trend"
+                      width="1280"
+                      height="800"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>12V battery</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/desktop-climate-run-length.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/desktop-climate-run-length.webp"
+                      alt="The climate dialog with climate being switched on and chips for 10, 20, 30 and 40 minutes, 30 chosen"
+                      width="1280"
+                      height="800"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>How long to keep climate on</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/desktop-climate-run.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/desktop-climate-run.webp"
+                      alt="The climate dialog during a run: climate kept on until the run ends, with a +10 min button"
+                      width="1280"
+                      height="800"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>Climate kept on longer</figcaption>
+                </figure>
+              </li>
+            </ul>
+            <ul class="gallery gallery-phone">
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/mobile-connection.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/mobile-connection.webp"
+                      alt="The Connection dialog on a phone"
+                      width="780"
+                      height="1688"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>Connection on a phone</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/mobile-data-details.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/mobile-data-details.webp"
+                      alt="The Data dialog on a phone, warning that the car has not reported for a day"
+                      width="780"
+                      height="1688"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>Data on a phone</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/mobile-account.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/mobile-account.webp"
+                      alt="The Account dialog on a phone"
+                      width="780"
+                      height="1688"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>Account on a phone</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/mobile-battery-12v.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/mobile-battery-12v.webp"
+                      alt="The 12V battery dialog on a phone"
+                      width="780"
+                      height="1688"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>12V battery on a phone</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/mobile-climate-run-length.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/mobile-climate-run-length.webp"
+                      alt="The climate dialog on a phone with chips for 10 to 40 minutes"
+                      width="780"
+                      height="1688"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>Climate length on a phone</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/mobile-climate-run.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/mobile-climate-run.webp"
+                      alt="The climate dialog on a phone during a run, with a +10 min button"
+                      width="780"
+                      height="1688"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>Longer climate on a phone</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/status-online.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/status-online.webp"
+                      alt="The status row with the car online in green, Refresh and the info button"
+                      width="440"
+                      height="680"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>All well</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/status-refreshing.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/status-refreshing.webp"
+                      alt="Refresh turning while the car is asked for fresh data"
+                      width="440"
+                      height="680"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>Refreshing</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/status-car-offline.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/status-car-offline.webp"
+                      alt="The connection button saying Offline in amber"
+                      width="440"
+                      height="680"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>Car offline</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/status-signed-out.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/status-signed-out.webp"
+                      alt="The connection button saying MG sign-in in red, as the gateway cannot sign in"
+                      width="440"
+                      height="680"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>MG sign-in failed</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/status-data-aging.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/status-data-aging.webp"
+                      alt="The info button as an amber warning, the car's last report over 24 hours old"
+                      width="440"
+                      height="680"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>No report for a day</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/status-data-stale.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/status-data-stale.webp"
+                      alt="The info button as a red warning, the car's last report over 48 hours old"
+                      width="440"
+                      height="680"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>No report for two days</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/status-live-paused.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/status-live-paused.webp"
+                      alt="A red Live updates paused line above the status row"
+                      width="440"
+                      height="680"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>Live updates paused</figcaption>
+                </figure>
+              </li>
+              <li>
+                <figure class="gallery-item">
+                  <a href="screenshots/status-no-server.webp">
+                    <img
+                      class="shot"
+                      src="screenshots/status-no-server.webp"
+                      alt="The connection button saying No connection in amber, and no Refresh, while the server cannot be reached"
+                      width="440"
+                      height="680"
+                      loading="lazy"
+                    />
+                  </a>
+                  <figcaption>No connection to GarageStack</figcaption>
+                </figure>
+              </li>
+            </ul>
+          </details>
         </div>
       </section>
     </main>

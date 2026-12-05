@@ -34,6 +34,12 @@ public class Trip
     /// <summary>When the route was last edited, or null while it is as recorded.</summary>
     public DateTime? EditedAt { get; set; }
 
+    /// <summary>
+    /// No poll caught the car driving it (<see cref="Helpers.UnseenTrip.IsUnseen"/>): the route is a
+    /// line between where it stood. Set wherever <see cref="PointsJson"/> is.
+    /// </summary>
+    public bool IsUnseen { get; set; }
+
     public PhoneFusionOutcome? PhoneFusion { get; set; }
     public DateTime? PhoneFusionAt { get; set; }
 
@@ -95,6 +101,12 @@ public class Trip
     /// shown again, and so nothing that records trips again ever brings it back unasked.
     /// </summary>
     public bool IsHidden { get; set; }
+
+    /// <summary>
+    /// The two trips this one was joined from, as a JSON <see cref="TripJoinSnapshot"/>, so the join
+    /// can be undone. Null for a trip that was never joined, or joined before this was kept.
+    /// </summary>
+    public string? JoinedFromJson { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

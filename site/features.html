@@ -2,6 +2,9 @@
 <html lang="en">
   <head>
     <!-- include head -->
+    <link rel="stylesheet" href="assets/vendor/photoswipe/photoswipe.css" />
+    <link rel="stylesheet" href="assets/lightbox.css" />
+    <script type="module" src="assets/lightbox.js"></script>
     <title>Features: GarageStack</title>
     <meta
       name="description"
@@ -18,7 +21,7 @@
   <body>
     <!-- include header features -->
 
-    <main id="main">
+    <main id="main" data-gallery>
       <header class="page-head">
         <div class="container">
           <h1>Features</h1>
@@ -26,17 +29,60 @@
             GarageStack signs in to the SAIC iSmart API, the same backend the official MG app uses,
             and turns what your car reports into something worth opening.
           </p>
-          <nav class="chips" aria-label="On this page">
-            <a href="#dashboard">Dashboard</a>
-            <a href="#map">Map</a>
-            <a href="#trip-log">Trip log</a>
-            <a href="#charging">Charging</a>
-            <a href="#control">Remote control</a>
-            <a href="#notifications">Notifications</a>
-            <a href="#maintenance">Maintenance</a>
-            <a href="#app">The app</a>
-            <a href="#homelab">Homelab</a>
-            <a href="#privacy">Privacy</a>
+          <nav class="page-toc" aria-labelledby="toc-title">
+            <p id="toc-title" class="eyebrow page-toc-title">On this page</p>
+            <a href="#dashboard">
+              <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#gauge-high" /></svg>
+              <span>Dashboard</span>
+            </a>
+            <a href="#map">
+              <svg class="icon" aria-hidden="true">
+                <use href="assets/icons.svg#map-location-dot" />
+              </svg>
+              <span>Map</span>
+            </a>
+            <a href="#trip-log">
+              <svg class="icon" aria-hidden="true">
+                <use href="assets/icons.svg#file-invoice" />
+              </svg>
+              <span>Trip log</span>
+            </a>
+            <a href="#charging">
+              <svg class="icon" aria-hidden="true">
+                <use href="assets/icons.svg#charging-station" />
+              </svg>
+              <span>Charging</span>
+            </a>
+            <a href="#control">
+              <svg class="icon" aria-hidden="true">
+                <use href="assets/icons.svg#temperature-half" />
+              </svg>
+              <span>Remote control</span>
+            </a>
+            <a href="#notifications">
+              <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#bell" /></svg>
+              <span>Notifications</span>
+            </a>
+            <a href="#maintenance">
+              <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#wrench" /></svg>
+              <span>Maintenance</span>
+            </a>
+            <a href="#app">
+              <svg class="icon" aria-hidden="true">
+                <use href="assets/icons.svg#mobile-screen-button" />
+              </svg>
+              <span>The app</span>
+            </a>
+            <a href="#homelab">
+              <svg class="icon" aria-hidden="true">
+                <use href="assets/icons.svg#house-signal" />
+              </svg>
+              <span>Homelab</span>
+            </a>
+            <a href="#privacy">
+              <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#lock" /></svg>
+              <span>Privacy</span>
+            </a>
           </nav>
         </div>
       </header>
@@ -116,7 +162,8 @@
           <div class="feature-text">
             <h2>A trip log for the taxman</h2>
             <p class="text-muted">
-              The addresses and odometer readings a tax trip log asks for, kept for you.
+              The addresses and odometer readings a tax trip log asks for, kept for you. Check it
+              before you hand it in: GarageStack is not certified by any tax authority.
             </p>
             <ul class="checklist">
               <li>
@@ -164,11 +211,11 @@
 
       <section id="control" class="feature-section">
         <div class="container feature-row">
-          <a class="feature-shot" href="screenshots/desktop-climate-schedules.webp">
+          <a class="feature-shot" href="screenshots/desktop-climate-run.webp">
             <img
               class="shot"
-              src="screenshots/desktop-climate-schedules.webp"
-              alt="The climate schedules: a weekday schedule at 07:30 with seat heating, and a one-off front defrost at 08:15, each with when it runs next"
+              src="screenshots/desktop-climate-run.webp"
+              alt="The climate dialog during a run: climate kept on until the run ends, with a +10 min button"
               width="1280"
               height="800"
               loading="lazy"
@@ -191,6 +238,10 @@
                 Climate schedules for weekday mornings or a one-off trip, with seat heating and a
                 skip for mild days.
               </li>
+              <li>
+                Climate kept on for up to 40 minutes instead of the car's own 10, with ten minutes
+                more a tap away.
+              </li>
               <li>Schedules run on the server, so no phone has to be open.</li>
             </ul>
           </div>
@@ -200,6 +251,7 @@
       <section id="notifications" class="feature-section">
         <div class="container feature-row">
           <div class="card alert-card">
+            <h3 class="eyebrow">What it can tell you about</h3>
             <ul class="alert-list">
               <li>Low or high tyre pressure</li>
               <li>A slow puncture</li>
@@ -212,6 +264,7 @@
               <li>Arrived home or at work</li>
               <li>Maintenance due</li>
               <li>A climate schedule ran</li>
+              <li>Climate about to stop, with ten minutes more a tap away</li>
               <li>Messages from the MG app</li>
             </ul>
           </div>
@@ -231,11 +284,11 @@
 
       <section id="maintenance" class="feature-section">
         <div class="container feature-row">
-          <a class="feature-shot" href="screenshots/desktop-maintenance.webp">
+          <a class="feature-shot" href="screenshots/desktop-planner.webp">
             <img
               class="shot"
-              src="screenshots/desktop-maintenance.webp"
-              alt="The maintenance list: service items marked overdue, due soon, OK or not tracked yet"
+              src="screenshots/desktop-planner.webp"
+              alt="The planner: the climate schedules and the maintenance items, with Coming up beside them listing the overdue service, the next climate runs and the APK"
               width="1280"
               height="800"
               loading="lazy"
@@ -372,7 +425,10 @@
               <span>Install guide</span>
               <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#arrow-right" /></svg>
             </a>
-            <a class="btn btn-ghost" href="screenshots.html">More screenshots</a>
+            <a class="btn btn-ghost" href="screenshots.html">
+              <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#images" /></svg>
+              <span>More screenshots</span>
+            </a>
           </div>
         </div>
       </section>

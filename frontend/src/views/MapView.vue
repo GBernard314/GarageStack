@@ -30,10 +30,18 @@ import { distanceWeightedSamples } from '@/utils/heatSamples'
 import type { GeoPoint } from '@/services/mapApi'
 import { DEFAULT_MAP_CENTER, type LeafletMap } from '@/utils/leaflet'
 import '@/assets/map.css'
+import '@/assets/tripLines.css'
 import '@/assets/tripMarkers.css'
 import type { Trip } from '@/services/vehicleApi'
 import { speedLimitSummary } from '@/utils/speedLimits'
-import { daysAgoIso, MS_PER_DAY, startOfLocalDay } from '@/utils/dates'
+import { startOfLocalDay } from '@/utils/dates'
+import {
+  formatPeriodRange,
+  MAP_PERIOD,
+  periodIncludes,
+  periodQuery,
+  resolvePeriod,
+} from '@/utils/period'
 import { DAY_MONTH, formatDate } from '@/utils/format'
 import { isPhoneViewport } from '@/utils/viewport'
 import { useUnits } from '@/composables/useUnits'
@@ -75,7 +83,9 @@ const carTakesFuel = computed(() => burnsFuel(vehicleType.value))
 const carTakesCharge = computed(() => plugsIn(vehicleType.value))
 const selectedTripIndex = ref<number | null>(null)
 const { speedOverlayEnabled, speedLimitOverlayEnabled } = storeToRefs(settingsStore)
-const { filterDays: dateRangeDays } = storeToRefs(uiSettingsStore)
+const { mapPeriod } = storeToRefs(uiSettingsStore)
+const period = computed(() => resolvePeriod(mapPeriod.value, new Date(), MAP_PERIOD.maxDays))
+const periodLabel = computed(() => formatPeriodRange(period.value))
 
 let shouldSelectLatest = route.query.selectLatest === '1'
 
@@ -89,7 +99,7 @@ function dayOf(at: unknown): { from: string; to: string } | null {
   if (pendingTripId === null || typeof at !== 'string') return null
   const startedAt = new Date(at)
   if (Number.isNaN(startedAt.getTime())) return null
-  if (+startedAt >= Date.now() - dateRangeDays.value * MS_PER_DAY) return null
+  if (periodIncludes(period.value, startedAt)) return null
   const from = startOfLocalDay(startedAt)
   const to = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 1)
   return { from: from.toISOString(), to: new Date(Math.min(+to, Date.now())).toISOString() }
@@ -103,9 +113,9 @@ const shownDayLabel = computed(() =>
 
 function fetchShownTrips(v: string) {
   const day = shownDay.value
-  return day
-    ? store.fetchTrips(v, day.from, day.to)
-    : store.fetchTrips(v, daysAgoIso(dateRangeDays.value))
+  if (day) return store.fetchTrips(v, day.from, day.to)
+  const { fromIso, toIso } = periodQuery(period.value)
+  return store.fetchTrips(v, fromIso, toIso)
 }
 const LOAD_MORE_SIZE = 10
 
@@ -244,6 +254,15 @@ const legendExpanded = computed({
   },
 })
 
+// Above the map, the trip list folds to its title to give the map its height. Open until it is
+// folded, and then it stays that way on this device.
+const tripListExpanded = computed({
+  get: () => settingsStore.tripListExpanded ?? true,
+  set: (expanded: boolean) => {
+    settingsStore.tripListExpanded = expanded
+  },
+})
+
 // ── Drawing ────────────────────────────────────────────────────────────────────
 const tripLayers = useTripLayers({
   map: mapInstance,
@@ -359,7 +378,7 @@ async function showPeriod() {
   if (vin.value) await fetchShownTrips(vin.value)
 }
 
-watch(dateRangeDays, showPeriod)
+watch(() => `${period.value.first.getTime()}-${period.value.last.getTime()}`, showPeriod)
 
 // Back from offline: the server's car and trips replace the saved ones, keeping the selection.
 useReconnect(async () => {
@@ -367,12 +386,15 @@ useReconnect(async () => {
 })
 
 // Trip just finished: silently prepend without resetting selection or page. A day shown from
-// the trip log is in the past, so a new trip is not one of its own.
+// the trip log, or a period that ended before today, is in the past, so a new trip is not one
+// of its own.
 watch(
   () => store.tripJustCompleted,
   async (completed) => {
     if (!completed || !vin.value || shownDay.value) return
-    await store.fetchTrips(vin.value, daysAgoIso(dateRangeDays.value))
+    const { fromIso, toIso } = periodQuery(period.value)
+    if (toIso) return
+    await store.fetchTrips(vin.value, fromIso)
   },
 )
 
@@ -406,9 +428,9 @@ onMounted(async () => {
 
 <template>
   <div class="view-container view-container--map">
-    <ViewHeader :title="t('nav.map')">
+    <ViewHeader :title="t('nav.map')" :caption="periodLabel" :subtitle="t('trips.subtitle')">
       <template #actions>
-        <!-- Filters narrow what the map draws; the layer panel beside it decides what it draws
+        <!-- Filters narrow what the map draws; the layer button on the map decides what it draws
              at all. -->
         <MapFilterPanel
           :car-takes-fuel="carTakesFuel"
@@ -416,22 +438,13 @@ onMounted(async () => {
           :fuel-brands="availableFuelBrands"
           :brands-loading="brandsLoading"
         />
-        <MapLayerPanel
-          :car-takes-fuel="carTakesFuel"
-          :car-takes-charge="carTakesCharge"
-          :speed-cameras-available="speedCamerasAvailable"
-          :phone-gps-available="phoneGpsAvailable"
-        />
-        <button class="btn btn-outline-secondary" :disabled="!location" @click="flyToStatus">
-          <font-awesome-icon icon="location-dot" />
-          {{ t('trips.findCar') }}
-        </button>
       </template>
     </ViewHeader>
 
     <div class="map-layout">
       <TripSidebar
         ref="sidebar"
+        v-model:expanded="tripListExpanded"
         :rows="displayRows"
         :loading="store.loading"
         :empty="!store.trips.length"
@@ -466,6 +479,25 @@ onMounted(async () => {
             </LPopup>
           </LMarker>
         </LMap>
+
+        <div class="map-controls-end">
+          <button
+            type="button"
+            class="map-control-btn"
+            :disabled="!location"
+            :title="t('trips.findCar')"
+            :aria-label="t('trips.findCar')"
+            @click="flyToStatus"
+          >
+            <font-awesome-icon icon="location-dot" />
+          </button>
+          <MapLayerPanel
+            :car-takes-fuel="carTakesFuel"
+            :car-takes-charge="carTakesCharge"
+            :speed-cameras-available="speedCamerasAvailable"
+            :phone-gps-available="phoneGpsAvailable"
+          />
+        </div>
 
         <div v-if="poiLoading || snapStatus" class="map-pill-stack">
           <div v-if="poiLoading" class="map-pill" role="status" :aria-label="t('trips.poiLoading')">

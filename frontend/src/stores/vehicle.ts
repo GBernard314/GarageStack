@@ -13,6 +13,7 @@ import {
   type TripSummary,
   type CommandResult,
 } from '@/services/vehicleApi'
+import { EQUIPMENT, type Equipment } from '@/utils/equipment'
 import { browserTimeZone, localDateKey } from '@/utils/dates'
 import { counterScale, type CounterScale } from '@/utils/energy'
 import { useUiSettingsStore } from '@/stores/settingsUi'
@@ -152,10 +153,11 @@ export const useVehicleStore = defineStore('vehicle', () => {
   }
 
   // Kept on the vehicle by the API, so the list copy is updated in place rather than re-fetched.
-  async function setPowerTailgate(vin: string, enabled: boolean) {
-    const saved = await vehicleApi.setPowerTailgate(vin, enabled)
+  async function setEquipment(vin: string, equipment: Equipment, enabled: boolean) {
+    const saved = await vehicleApi.setEquipment(vin, equipment, enabled)
+    const field = EQUIPMENT[equipment].field
     vehicles.value = vehicles.value.map((v) =>
-      v.vin === vin ? { ...v, hasPowerTailgate: saved.enabled } : v,
+      v.vin === vin ? { ...v, [field]: saved.enabled } : v,
     )
   }
 
@@ -164,6 +166,12 @@ export const useVehicleStore = defineStore('vehicle', () => {
   // (see DashboardView) is let through.
   function isForAnotherCar(vin: string): boolean {
     return activeVin.value !== null && vin !== activeVin.value
+  }
+
+  // The check withLoading takes for a request about `vin`: its failure is kept only while that
+  // car is still the one shown, as its answer is.
+  function whileCarShown(vin: string): () => boolean {
+    return () => !isForAnotherCar(vin)
   }
 
   // The car's own settings with the deployment's defaults, for the settings page. Only the
@@ -185,11 +193,15 @@ export const useVehicleStore = defineStore('vehicle', () => {
   }
 
   async function fetchStatus(vin: string) {
-    await withLoading(statusError, async () => {
-      const snapshot = await vehicleApi.status(vin)
-      if (isForAnotherCar(vin)) return
-      takeStatus(snapshot)
-    })
+    await withLoading(
+      statusError,
+      async () => {
+        const snapshot = await vehicleApi.status(vin)
+        if (isForAnotherCar(vin)) return
+        takeStatus(snapshot)
+      },
+      whileCarShown(vin),
+    )
   }
 
   async function fetchConfig(vin: string) {
@@ -204,11 +216,15 @@ export const useVehicleStore = defineStore('vehicle', () => {
   }
 
   async function fetchDailyStats(vin: string, from: string, to: string) {
-    await withLoading(dailyStatsError, async () => {
-      const days = await vehicleApi.dailyStats(vin, from, to, browserTimeZone())
-      if (isForAnotherCar(vin)) return
-      dailyStats.value = days
-    })
+    await withLoading(
+      dailyStatsError,
+      async () => {
+        const days = await vehicleApi.dailyStats(vin, from, to, browserTimeZone())
+        if (isForAnotherCar(vin)) return
+        dailyStats.value = days
+      },
+      whileCarShown(vin),
+    )
   }
 
   // Fetched again with every new status, so answers can overlap: only the latest request's answer
@@ -258,28 +274,40 @@ export const useVehicleStore = defineStore('vehicle', () => {
   }
 
   async function fetchTrips(vin: string, from?: string, to?: string) {
-    await withLoading(tripsError, async () => {
-      const list = await vehicleApi.trips(vin, from, to)
-      if (isForAnotherCar(vin)) return
-      trips.value = list
-    })
+    await withLoading(
+      tripsError,
+      async () => {
+        const list = await vehicleApi.trips(vin, from, to)
+        if (isForAnotherCar(vin)) return
+        trips.value = list
+      },
+      whileCarShown(vin),
+    )
   }
 
   async function fetchLatestTrip(vin: string) {
-    await withLoading(latestTripError, async () => {
-      const trip = (await vehicleApi.latestTrip(vin)) ?? null
-      if (isForAnotherCar(vin)) return
-      keepIfUnchanged(latestTrip, trip)
-      saveState()
-    })
+    await withLoading(
+      latestTripError,
+      async () => {
+        const trip = (await vehicleApi.latestTrip(vin)) ?? null
+        if (isForAnotherCar(vin)) return
+        keepIfUnchanged(latestTrip, trip)
+        saveState()
+      },
+      whileCarShown(vin),
+    )
   }
 
   async function fetchTripSummaries(vin: string, from?: string, to?: string) {
-    await withLoading(tripSummariesError, async () => {
-      const summaries = await vehicleApi.tripSummaries(vin, from, to)
-      if (isForAnotherCar(vin)) return
-      tripSummaries.value = summaries
-    })
+    await withLoading(
+      tripSummariesError,
+      async () => {
+        const summaries = await vehicleApi.tripSummaries(vin, from, to)
+        if (isForAnotherCar(vin)) return
+        tripSummaries.value = summaries
+      },
+      whileCarShown(vin),
+    )
   }
 
   // Every view follows one car at a time, so which one is resolved here instead of in each
@@ -399,6 +427,7 @@ export const useVehicleStore = defineStore('vehicle', () => {
     switchCount,
     selectVehicle,
     isForAnotherCar,
+    whileCarShown,
     carLabelFor,
     currentStatus,
     currentPosition,
@@ -429,7 +458,7 @@ export const useVehicleStore = defineStore('vehicle', () => {
     chargingJustCompleted,
     lastCommandResult,
     fetchVehicles,
-    setPowerTailgate,
+    setEquipment,
     fetchSettings,
     saveSettings,
     fetchStatus,

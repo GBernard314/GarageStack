@@ -110,16 +110,21 @@ export function parseCarColorChoice(
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
 
 /**
- * A stored pair of custom paints, or null when it is not one: a colour input only ever gives
+ * A stored colour, lower-cased, or null when it is not one: a colour input only ever gives
  * `#rrggbb`, so anything else was edited by hand or saved by another build, and is not applied
  * to the page as it is.
  */
+export function parseHexColor(raw: unknown): string | null {
+  return typeof raw === 'string' && HEX_COLOR.test(raw) ? raw.toLowerCase() : null
+}
+
+/** A stored pair of custom paints, or null when either is not a colour (parseHexColor). */
 export function parseCarColors(raw: unknown): CarColors | null {
   if (typeof raw !== 'object' || raw === null) return null
   const { primary, secondary } = raw as Record<string, unknown>
-  if (typeof primary !== 'string' || !HEX_COLOR.test(primary)) return null
-  if (typeof secondary !== 'string' || !HEX_COLOR.test(secondary)) return null
-  return { primary: primary.toLowerCase(), secondary: secondary.toLowerCase() }
+  const p = parseHexColor(primary)
+  const s = parseHexColor(secondary)
+  return p && s ? { primary: p, secondary: s } : null
 }
 
 /**
@@ -145,9 +150,17 @@ export type StatsInsightId =
   | 'parkingLocations'
   | 'electricShare'
   | 'avgSpeed'
+  | 'fullBatteryRange'
+  | 'distancePerCharge'
+  | 'chargeHabit'
 
 export type StatsChartId =
-  'evChart' | 'tyreChart' | 'hybridSocChart' | 'dailyKwhChart' | 'temperatureChart'
+  | 'evChart'
+  | 'tyreChart'
+  | 'hybridSocChart'
+  | 'dailyKwhChart'
+  | 'temperatureChart'
+  | 'battery12vChart'
 
 export interface StatsItemConfig<T extends string> {
   id: T
@@ -165,6 +178,9 @@ export const ALL_STATS_INSIGHT_IDS: StatsInsightId[] = [
   'parkingLocations',
   'electricShare',
   'avgSpeed',
+  'fullBatteryRange',
+  'distancePerCharge',
+  'chargeHabit',
 ]
 
 export const ALL_STATS_CHART_IDS: StatsChartId[] = [
@@ -173,6 +189,7 @@ export const ALL_STATS_CHART_IDS: StatsChartId[] = [
   'hybridSocChart',
   'dailyKwhChart',
   'temperatureChart',
+  'battery12vChart',
 ]
 
 export function defaultStatsInsights(): StatsItemConfig<StatsInsightId>[] {

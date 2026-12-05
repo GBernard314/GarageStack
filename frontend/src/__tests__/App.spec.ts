@@ -6,6 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '../App.vue'
 import { resetConnection } from '@/composables/useConnection'
 import { setBrowserOnline } from '@/composables/__tests__/connectionStub'
+import type { SignalRCallbacks } from '@/composables/useSignalR'
 
 const session = vi.hoisted(() => ({ authenticated: false }))
 
@@ -45,7 +46,6 @@ vi.mock('@/stores/vehicle', async () => {
       hasMultipleVehicles: false,
       effectiveVehicleType: vehicle.type,
       loading: false,
-      lastUpdated: null,
     }),
   }
 })
@@ -69,15 +69,25 @@ vi.mock('@/composables/useNotifications', () => ({
   }),
 }))
 
-const signalR = vi.hoisted(() => ({ start: vi.fn<(vehicleId: number) => void>() }))
+const signalR = vi.hoisted(() => ({
+  start: vi.fn<(vehicleId: number) => void>(),
+  callbacks: null as SignalRCallbacks | null,
+}))
 
 vi.mock('@/composables/useSignalR', () => ({
-  useSignalR: () => ({
-    connected: ref(false),
-    start: signalR.start,
-    stop: vi.fn<() => void>(),
-  }),
+  useSignalR: (callbacks: SignalRCallbacks) => {
+    signalR.callbacks = callbacks
+    return {
+      connected: ref(false),
+      start: signalR.start,
+      stop: vi.fn<() => void>(),
+    }
+  },
 }))
+
+const climateRun = vi.hoisted(() => ({ onChanged: vi.fn<(vehicleId: number) => void>() }))
+
+vi.mock('@/stores/climateRun', () => ({ useClimateRunStore: () => climateRun }))
 
 const gateway = vi.hoisted(() => ({ signedIn: null as boolean | null }))
 
@@ -90,8 +100,12 @@ vi.mock('@/composables/useBrowserNotifications', () => ({
 }))
 
 vi.mock('@/composables/useFavicon', () => ({ useFavicon: vi.fn<() => void>() }))
+vi.mock('@/composables/useAvatarPaint', () => ({ useAvatarPaint: vi.fn<() => void>() }))
 vi.mock('@/composables/useScreenWakeLock', () => ({ useScreenWakeLock: vi.fn<() => void>() }))
 vi.mock('@/composables/usePhoneGpsRecorder', () => ({ usePhoneGpsRecorder: vi.fn<() => void>() }))
+vi.mock('@/composables/useVehicleNotificationTidy', () => ({
+  useVehicleNotificationTidy: vi.fn<() => void>(),
+}))
 
 // Its template imports the app icon from public/, which only Vite resolves.
 vi.mock('@/components/PwaInstallModal.vue', () => ({ default: { render: () => null } }))
@@ -114,7 +128,11 @@ async function mountAt(path: string) {
       plugins: [i18n, router],
       stubs: {
         FontAwesomeIcon: true,
-        AppFooter: true,
+        AppMeta: true,
+        SettingsButton: true,
+        AccountModal: true,
+        UserAvatar: true,
+        SidebarStatus: true,
         NotificationPanel: true,
         DemoBanner: true,
         PwaInstallModal: true,
@@ -157,15 +175,74 @@ describe('App mobile menu', () => {
 })
 
 describe('App top bar', () => {
-  // Refresh and Settings land in the slot on a phone; with the bell they form one evenly spaced
+  // On a phone the page's own buttons land in the slot; with the bell they form one evenly spaced
   // group, the slot coming first so the bell stays at the far end.
   it('keeps the bell in one group with the teleported buttons, after them', async () => {
     const wrapper = await mountAt('/')
 
     const group = wrapper.find('.mobile-topbar__actions')
     const children = group.element.children
-    expect(children[0]?.id).toBe('mobile-topbar-actions')
-    expect(children[children.length - 1]?.classList.contains('notif-bell')).toBe(true)
+    expect(children).toHaveLength(2)
+    expect(children[0]?.id).toBe('mobile-topbar-page-actions')
+    expect(children[1]?.classList.contains('notif-bell')).toBe(true)
+  })
+
+  // The car's data being fetched shows as a line under the bar while the menu is shut; the open
+  // menu has its Refresh button for that.
+  it('shows the fetch line only while the menu is shut', async () => {
+    const wrapper = await mountAt('/')
+    expect(wrapper.find('.mobile-topbar .refresh-bar').exists()).toBe(false)
+
+    await wrapper.find('.hamburger').trigger('click')
+
+    expect(wrapper.find('.mobile-topbar .refresh-bar').exists()).toBe(true)
+  })
+
+  // The page's heading takes the room the app's car icon had: home is in the menu.
+  it('gives the page heading the bar beside the menu button', async () => {
+    const wrapper = await mountAt('/')
+
+    const bar = wrapper.get('.mobile-topbar').element.children
+    expect(bar[0]?.classList.contains('hamburger')).toBe(true)
+    expect(bar[1]?.id).toBe('mobile-topbar-title')
+  })
+})
+
+describe('App menu buttons', () => {
+  // There is no footer: Settings sits with the menu's other buttons, before the account, and the
+  // version closes the menu, on every screen size. Log out is in the account.
+  it('holds Settings before the account and the version at the end', async () => {
+    const wrapper = await mountAt('/')
+
+    expect(wrapper.find('footer').exists()).toBe(false)
+    const menu = wrapper.get('.sidebar-footer').element
+    const settings = menu.querySelector('settings-button-stub')
+    expect(settings?.nextElementSibling?.classList.contains('sidebar-account-btn')).toBe(true)
+    expect(menu.lastElementChild?.tagName.toLowerCase()).toBe('app-meta-stub')
+    expect(wrapper.find('.sidebar-logout-btn').exists()).toBe(false)
+  })
+
+  it('names the account on its button and opens it', async () => {
+    const wrapper = await mountAt('/')
+    const account = wrapper.get('.sidebar-account-btn')
+    expect(account.text()).toBe('demo')
+    expect(wrapper.get('account-modal-stub').attributes('open')).toBe('false')
+
+    await account.trigger('click')
+
+    expect(wrapper.get('account-modal-stub').attributes('open')).toBe('true')
+  })
+})
+
+describe('App status row', () => {
+  // The car's connection, Refresh and the data's age share one row in the menu, and the separate
+  // fetched and recorded lines are gone.
+  it('shows one status row instead of the separate lines', async () => {
+    const wrapper = await mountAt('/')
+
+    expect(wrapper.findAll('sidebar-status-stub')).toHaveLength(1)
+    expect(wrapper.text()).not.toContain('common.recorded')
+    expect(wrapper.text()).not.toContain('common.fetched')
   })
 })
 
@@ -224,6 +301,14 @@ describe('App live updates', () => {
 
     expect(signalR.start).not.toHaveBeenCalled()
   })
+
+  it('hands a changed climate run on to the climate run store', async () => {
+    await mountAt('/')
+
+    signalR.callbacks?.onClimateRunChanged?.(7)
+
+    expect(climateRun.onChanged).toHaveBeenCalledWith(7)
+  })
 })
 
 describe('App routed page', () => {
@@ -250,7 +335,11 @@ describe('App routed page', () => {
         plugins: [i18n, router],
         stubs: {
           FontAwesomeIcon: true,
-          AppFooter: true,
+          AppMeta: true,
+          SettingsButton: true,
+          AccountModal: true,
+          UserAvatar: true,
+          SidebarStatus: true,
           NotificationPanel: true,
           DemoBanner: true,
           PwaInstallModal: true,
@@ -292,27 +381,26 @@ describe('App car status', () => {
     gateway.signedIn = null
   })
 
-  async function statusText() {
+  async function statusProps() {
     session.authenticated = true
     vehicle.active = { id: 7 }
     const wrapper = await mountAt('/')
     await flushPromises()
-    // The last one: a "live updates paused" line above it shares the class.
-    return wrapper.findAll('.sidebar-online-status').slice(-1)[0]!.text()
+    return wrapper.findComponent({ name: 'SidebarStatus' }).props()
   }
 
   it('shows a car that is offline on opening as offline straight away', async () => {
     vehicle.status = { isAvailable: false }
     gateway.signedIn = true
 
-    expect(await statusText()).toContain('common.offline')
+    expect(await statusProps()).toMatchObject({ available: false, gatewaySignedOut: false })
   })
 
   // No car sends anything while the gateway cannot sign in, so that is what the app says.
-  it('says the MG sign-in failed rather than that the car is offline', async () => {
+  it('passes on that the MG sign-in failed', async () => {
     vehicle.status = { isAvailable: false }
     gateway.signedIn = false
 
-    expect(await statusText()).toContain('vehicle.gatewaySignedOut')
+    expect(await statusProps()).toMatchObject({ gatewaySignedOut: true })
   })
 })

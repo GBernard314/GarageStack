@@ -94,7 +94,7 @@ function button(wrapper: Wrapper, text: string) {
 
 function figure(wrapper: Wrapper, label: string) {
   return wrapper
-    .findAll('.trip-log-detail__figure')
+    .findAll('.detail-figure')
     .find((f) => f.find('dt').text() === label)!
     .find('dd')
     .text()
@@ -112,12 +112,10 @@ describe('TripLogDetail', () => {
   })
 
   it('shows the odometer at either end under the distance', () => {
-    expect(mountDetail(logEntry()).find('.trip-log-detail__figure-note').text()).toBe(
-      '24010.0 - 24052.5',
-    )
+    expect(mountDetail(logEntry()).find('.detail-figure__note').text()).toBe('24010.0 - 24052.5')
     expect(
       mountDetail(logEntry({ odometerEndKm: null }))
-        .find('.trip-log-detail__figure-note')
+        .find('.detail-figure__note')
         .exists(),
     ).toBe(false)
   })
@@ -141,7 +139,7 @@ describe('TripLogDetail', () => {
     useUiSettingsStore().vehicleTypeOverride = 'bev'
     const wrapper = mountDetail(logEntry({ counterUsed: 255 }))
 
-    expect(wrapper.findAll('.trip-log-detail__figure')).toHaveLength(4)
+    expect(wrapper.findAll('.detail-figure')).toHaveLength(4)
   })
 
   it('saves the route it shows as a GPX file, named after the trip', async () => {
@@ -318,12 +316,21 @@ describe('TripLogDetail', () => {
     ).toBeUndefined()
   })
 
+  it('asks to undo a join, only on a trip that was joined', async () => {
+    const wrapper = mountDetail(logEntry({ isJoined: true }))
+
+    await button(wrapper, 'Undo join')!.trigger('click')
+
+    expect(wrapper.emitted('unjoin')).toHaveLength(1)
+    expect(button(mountDetail(logEntry()), 'Undo join')).toBeUndefined()
+  })
+
   it('says when a commute was marked automatically', () => {
     const automatic = mountDetail(logEntry({ purpose: 'commute', purposeIsAutomatic: true }))
     const chosen = mountDetail(logEntry({ purpose: 'commute' }))
 
-    expect(automatic.find('.trip-log-detail__mark').text()).toBe(en.tripLog.places.automaticHint)
-    expect(chosen.find('.trip-log-detail__mark').exists()).toBe(false)
+    expect(automatic.find('.list-detail-item__mark').text()).toBe(en.tripLog.places.automaticHint)
+    expect(chosen.find('.list-detail-item__mark').exists()).toBe(false)
   })
 
   it('marks a trip whose route was edited', () => {
@@ -332,6 +339,15 @@ describe('TripLogDetail', () => {
         .find('.trip-log-detail__edited')
         .text(),
     ).toBe(en.tripLog.editedHint)
+  })
+
+  it('says when no poll caught the trip, and nothing for one the car reported', () => {
+    expect(
+      mountDetail(logEntry({ isUnseen: true }))
+        .find('.trip-log-detail__unseen')
+        .text(),
+    ).toBe(en.tripLog.unseenHint)
+    expect(mountDetail(logEntry()).find('.trip-log-detail__unseen').exists()).toBe(false)
   })
 })
 

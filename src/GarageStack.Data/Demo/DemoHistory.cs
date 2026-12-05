@@ -1,3 +1,4 @@
+using GarageStack.Core.Helpers;
 using GarageStack.Core.Models;
 
 namespace GarageStack.Data.Demo;
@@ -16,6 +17,11 @@ internal sealed class DemoHistory
 
     private const double SlowLeakBarPerDay = 0.02;
 
+    // How far a weakening 12 V battery's resting voltage sinks a day, and how much a cold night
+    // takes off any battery's, per degree below 10 °C.
+    private const double AuxBatteryVoltsLostPerDay = 0.025;
+    private const double AuxBatteryVoltsPerColdDegree = 0.015;
+
     // The battery's own drain while parked, which the car counts as energy used.
     private const double StandbyKwhPerHour = 0.012;
 
@@ -25,6 +31,10 @@ internal sealed class DemoHistory
 
     // Filled up at the evening reading once the tank is below this.
     private const double RefuelBelowPercent = 20;
+
+    // Plugged in the evening before a long day out too, when the next day's drives would otherwise
+    // bring the battery home below this.
+    private const double ArriveAbovePercent = 20;
 
     // Below this outside temperature a drive takes more, by this share per degree: the heater, a
     // cold battery and denser air, so the statistics' temperature chart has a winter to show.
@@ -39,7 +49,7 @@ internal sealed class DemoHistory
 
     /// <summary>One reading of a charge: the gateway publishes power in kW.</summary>
     private sealed record ChargeReading(
-        string Type, bool Charging, double PowerKw, DateTime StartedAt, DateTime? EndedAt,
+        string Type, bool Charging, double PowerKw, DateTime? StartedAt, DateTime? EndedAt,
         (double Latitude, double Longitude) Place);
 
     /// <summary>The history's last state, which the live snapshot carries on from.</summary>
@@ -71,6 +81,9 @@ internal sealed class DemoHistory
         var now = DateTime.UtcNow;
         var firstDay = now.Date.AddDays(-Days);
         var drives = BuildDrives(firstDay, rng);
+        // On the days of the demo trips the map shows where the car went: it charges at home on
+        // those evenings, never at a fast charger it was not at, and not at all on a night away.
+        var tripsFrom = car.Trips.All.Where(t => t.Id is not null).Min(t => t.StartedAt).Date;
 
         var odometer = car.CurrentOdometerKm - car.Trips.InProgressDistanceKm - drives.Sum(d => d.Km);
         var soc = car.ChargeTargetPercent;
@@ -80,6 +93,7 @@ internal sealed class DemoHistory
         var sinceKm = 0.0;
         var sinceKwh = 0.0;
         var lastFastChargeDay = -DaysBetweenFastCharges / 2;
+        var homeCharges = 0;
         var nextDrive = 0;
         var lastReadingAt = firstDay;
         var lastReadingDay = DateTime.MinValue;
@@ -123,8 +137,9 @@ internal sealed class DemoHistory
 
                 // Plugged in in the evening when the battery is low, unless that charge would
                 // still be running now: the history holds finished charges only.
-                var fast = car.FastChargers.Count > 0 && day - lastFastChargeDay >= DaysBetweenFastCharges;
-                var plan = hour == ReadingHours[^1] && soc < car.ChargeBelowPercent ? PlanCharge(at, fast, rng) : null;
+                var fast = car.FastChargers.Count > 0 && date < tripsFrom && day - lastFastChargeDay >= DaysBetweenFastCharges;
+                var plugIn = (soc < car.ChargeBelowPercent || soc - PercentNeededNextDay(at) < ArriveAbovePercent) && !AwayFromHome(at);
+                var plan = hour == ReadingHours[^1] && plugIn ? PlanCharge(at, fast, rng) : null;
                 if (plan is null || plan[^1].At.AddMinutes(2) > now)
                 {
                     snapshots.Add(Reading(id++, at, day, hour, rng));
@@ -134,11 +149,17 @@ internal sealed class DemoHistory
                 if (fast) lastFastChargeDay = day;
                 var place = fast ? car.FastChargers[day / DaysBetweenFastCharges % car.FastChargers.Count] : car.Home;
                 var type = fast ? "DC" : "AC";
-                snapshots.Add(Reading(id++, at, day, hour, rng, new ChargeReading(type, true, plan[0].PowerKw, at, null, place)));
+                // An unseen charge leaves only the reading before it, plugged in and not charging
+                // yet, and the one after it.
+                var unseen = !fast && car.UnseenChargeEvery > 0 && ++homeCharges % car.UnseenChargeEvery == 0;
+                snapshots.Add(unseen
+                    ? Reading(id++, at, day, hour, rng, new ChargeReading(type, false, 0, null, null, place))
+                    : Reading(id++, at, day, hour, rng, new ChargeReading(type, true, plan[0].PowerKw, at, null, place)));
                 foreach (var step in plan.Skip(1))
                 {
                     soc = step.Soc;
-                    snapshots.Add(Reading(id++, step.At, day, hour, rng, new ChargeReading(type, true, step.PowerKw, at, null, place)));
+                    if (!unseen)
+                        snapshots.Add(Reading(id++, step.At, day, hour, rng, new ChargeReading(type, true, step.PowerKw, at, null, place)));
                 }
 
                 // The charger stays connected a moment after the battery reaches the target, and
@@ -159,6 +180,16 @@ internal sealed class DemoHistory
             today ? dayKwh : 0,
             sinceKm,
             sinceKwh));
+
+        // The car's last demo trip ended away from home, so there is nothing to plug in to.
+        bool AwayFromHome(DateTime at) =>
+            car.Trips.All.LastOrDefault(t => t.Id is not null && t.EndedAt <= at) is { } last &&
+            GeoHelper.Haversine(last.Points[^1].Latitude, last.Points[^1].Longitude, car.Home.Latitude, car.Home.Longitude) > 0.5;
+
+        // What the drives of the coming day take from the battery, as a share of it.
+        double PercentNeededNextDay(DateTime evening) =>
+            drives.Where(d => d.Start > evening && d.Start <= evening.AddDays(1))
+                .Sum(d => d.Km * d.KwhPerKm) / car.CapacityKwh * 100;
 
         void Use(double kwh)
         {
@@ -209,6 +240,11 @@ internal sealed class DemoHistory
             // A car with a slow puncture loses air in the rear right tyre over its last days, which
             // the other three keep, for the tyre history and the slow-puncture alert to show.
             var leak = car.SlowLeakDays > 0 ? Math.Max(0, day - (Days - car.SlowLeakDays)) * SlowLeakBarPerDay : 0;
+            // The 12 V battery at rest: lower on a cold night, and lower every day on a weakening
+            // one. To a tenth of a volt, as the gateway reports it.
+            var auxVolts = AuxBatteryRestingVolts(day)
+                - Math.Max(0, 10 - extTemp) * AuxBatteryVoltsPerColdDegree
+                + (random.NextDouble() - 0.5) * 0.1;
             var charging = charge?.Charging == true;
             // A charge runs on into the night, past midnight in Europe: its later readings leave
             // the day counters out rather than carry the day over.
@@ -245,7 +281,7 @@ internal sealed class DemoHistory
                 TyrePressureFrontRight = Math.Round(frontPressure + (random.NextDouble() - 0.5) * 0.04, 2),
                 TyrePressureRearLeft = Math.Round(rearPressure, 2),
                 TyrePressureRearRight = Math.Round(rearPressure - leak + (random.NextDouble() - 0.5) * 0.04, 2),
-                BatteryVoltage = car.AuxBatteryVolts + random.NextDouble() * 0.3,
+                BatteryVoltage = Math.Round(auxVolts, 1),
                 Latitude = charge?.Place.Latitude ?? car.Home.Latitude + (random.NextDouble() - 0.5) * 0.02,
                 Longitude = charge?.Place.Longitude ?? car.Home.Longitude + (random.NextDouble() - 0.5) * 0.02,
                 Speed = 0,
@@ -258,6 +294,12 @@ internal sealed class DemoHistory
 
     /// <summary>The rear right tyre's pressure now, after the slow puncture's days.</summary>
     public double RearRightTyreBarNow => _car.RearTyreBar - _car.SlowLeakDays * SlowLeakBarPerDay;
+
+    /// <summary>The 12 V battery's resting voltage now, after the days it has been weakening.</summary>
+    public double AuxBatteryVoltsNow => AuxBatteryRestingVolts(Days);
+
+    private double AuxBatteryRestingVolts(int day) =>
+        _car.AuxBatteryVolts - Math.Max(0, day - (Days - _car.AuxBatteryWeakeningDays)) * AuxBatteryVoltsLostPerDay;
 
     // The outside temperature by season and time of day: about 3 °C on a January night, 22 °C on a
     // July afternoon.

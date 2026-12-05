@@ -28,16 +28,24 @@ public sealed record TelemetryHistoryPoint(
     double? HvSocKwh,
     double? HvTotalCapacityKwh,
     double? PowerUsageSinceLastCharge,
-    double? ExteriorTemperature)
+    double? ExteriorTemperature,
+    double? OdometerKm,
+    bool? EngineRunning = null)
 {
     /// <summary>
     /// Fields read from the rows the other fields select, without selecting a row themselves, so
-    /// they need not be in the filter or the partial index. The outside temperature comes in the
-    /// car's status poll with the 12 V battery's voltage and the tyre pressures, which the Worker
-    /// folds into one row, so every reading of it lands in a row the statistics read anyway. Adding
-    /// it to the filter would only change the index on the largest table for nothing.
+    /// they need not be in the filter or the partial index. The outside temperature and the
+    /// odometer come in the car's status poll with the 12 V battery's voltage and the tyre
+    /// pressures, which the Worker folds into one row, so every reading of them lands in a row the
+    /// statistics read anyway. Whether the engine runs comes in that row too (every row with a 12 V
+    /// reading carried it, checked on a production database), and tells a parked reading of the
+    /// 12 V battery from one the DC-DC converter holds up while driving. Adding them to the filter
+    /// would only change the index on the largest table for nothing.
     /// </summary>
-    public static readonly IReadOnlySet<string> ReadAlongOnly = new HashSet<string> { nameof(ExteriorTemperature) };
+    public static readonly IReadOnlySet<string> ReadAlongOnly = new HashSet<string>
+    {
+        nameof(ExteriorTemperature), nameof(OdometerKm), nameof(EngineRunning),
+    };
 
     /// <summary>
     /// One projection shared by the EF query (as an expression tree) and the in-memory demo
@@ -61,7 +69,9 @@ public sealed record TelemetryHistoryPoint(
             s.HvSocKwh,
             s.HvTotalCapacityKwh,
             s.PowerUsageSinceLastCharge,
-            s.ExteriorTemperature);
+            s.ExteriorTemperature,
+            s.OdometerKm,
+            s.EngineRunning);
 
     private static readonly Func<TelemetrySnapshot, TelemetryHistoryPoint> Compiled = Projection.Compile();
 

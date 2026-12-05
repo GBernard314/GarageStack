@@ -1,6 +1,7 @@
 using GarageStack.Core.Helpers;
 using GarageStack.Core.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace GarageStack.Data;
 
@@ -18,8 +19,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<MaintenanceItem> MaintenanceItems => Set<MaintenanceItem>();
     public DbSet<MaintenanceLogEntry> MaintenanceLogEntries => Set<MaintenanceLogEntry>();
     public DbSet<RevokedToken> RevokedTokens => Set<RevokedToken>();
+    public DbSet<AccountSession> AccountSessions => Set<AccountSession>();
     public DbSet<UserSettings> UserSettings => Set<UserSettings>();
     public DbSet<ClimateSchedule> ClimateSchedules => Set<ClimateSchedule>();
+    public DbSet<ClimateRun> ClimateRuns => Set<ClimateRun>();
     public DbSet<CommutePlace> CommutePlaces => Set<CommutePlace>();
     public DbSet<ApiToken> ApiTokens => Set<ApiToken>();
     public DbSet<RdwVehicleInfo> RdwVehicleInfos => Set<RdwVehicleInfo>();
@@ -141,6 +144,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             // Subscriptions from before devices could switch types off want every type.
             e.PrimitiveCollection(p => p.ExcludedCategories).HasDefaultValueSql("'{}'::text[]");
             e.PrimitiveCollection(p => p.IncludedCategories).HasDefaultValueSql("'{}'::text[]");
+            // Types switched off for one car only: {"<vehicle id>": ["low-tyre", ...]}. Nothing
+            // before this wanted a type for one car and not the other, so every row starts empty.
+            e.Property(p => p.ExcludedCategoriesByVehicle)
+                .HasConversion(
+                    exclusions => VehicleCategoryExclusions.ToJson(exclusions),
+                    json => VehicleCategoryExclusions.FromJson(json),
+                    new ValueComparer<Dictionary<int, List<string>>>(
+                        (a, b) => VehicleCategoryExclusions.AreEqual(a!, b!),
+                        exclusions => VehicleCategoryExclusions.ToJson(exclusions).GetHashCode(),
+                        exclusions => VehicleCategoryExclusions.FromJson(VehicleCategoryExclusions.ToJson(exclusions))))
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'{}'::jsonb");
         });
 
         modelBuilder.Entity<AppNotification>(e =>
@@ -153,9 +168,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<PoiItem>(e =>
         {
             e.HasKey(p => p.Id);
-            e.HasIndex(p => new { p.Source, p.ExternalId })
+            // One row per layer: an OSM element tagged both amenity=fuel and highway=services is
+            // a fuel station and a service area, and each layer keeps its own row for it.
+            e.HasIndex(p => new { p.Source, p.PoiType, p.ExternalId })
              .IsUnique()
-             .HasDatabaseName("IX_PoiItems_Source_ExternalId");
+             .HasDatabaseName("IX_PoiItems_Source_PoiType_ExternalId");
             e.HasIndex(p => new { p.Source, p.PoiType, p.CellLat, p.CellLng })
              .HasDatabaseName("IX_PoiItems_Source_PoiType_CellLatLng");
             // Backs GetPoisInBoundsAsync's lat/lng range query - without this, that query can
@@ -248,6 +265,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(r => r.Jti).HasMaxLength(64).IsRequired();
         });
 
+        modelBuilder.Entity<AccountSession>(e =>
+        {
+            e.HasKey(a => a.Id);
+            // One row per account, read on the first request of every session.
+            e.HasIndex(a => a.AccountKey).IsUnique();
+            e.Property(a => a.AccountKey).HasMaxLength(UserSettingsLimits.AccountKeyLength).IsRequired();
+        });
+
         modelBuilder.Entity<ApiToken>(e =>
         {
             e.HasKey(t => t.Id);
@@ -301,6 +326,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne(s => s.Vehicle)
              .WithMany()
              .HasForeignKey(s => s.VehicleId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ClimateRun>(e =>
+        {
+            e.HasKey(r => r.Id);
+            // One run per car: a new one replaces the last.
+            e.HasIndex(r => r.VehicleId).IsUnique();
+            e.Property(r => r.Mode).HasConversion<string>().HasMaxLength(16);
+            e.Property(r => r.EndReason).HasConversion<string>().HasMaxLength(24);
+            e.Property(r => r.EndDetail).HasMaxLength(ClimateRunLimits.DetailMaxLength);
+            e.Property(r => r.Version).IsConcurrencyToken();
+            e.Ignore(r => r.IsActive);
+            e.HasOne(r => r.Vehicle)
+             .WithMany()
+             .HasForeignKey(r => r.VehicleId)
              .OnDelete(DeleteBehavior.Cascade);
         });
     }

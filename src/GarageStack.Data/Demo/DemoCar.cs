@@ -20,6 +20,19 @@ internal sealed class DemoCar
 
     public required Vehicle Vehicle { get; init; }
 
+    /// <summary>
+    /// Whether the car sends its own distance since the last charge. One that does not has it worked
+    /// out from the odometer, as for a real car like that, which the dashboard shows as approximate.
+    /// </summary>
+    public bool ReportsDistanceSinceCharge { get; init; } = true;
+
+    /// <summary>
+    /// Whether the car sends a live electric range. One that sends its rated range instead has it
+    /// worked out from the state of charge, as for a real car like that (RatedElectricRange), which
+    /// the dashboard shows as approximate.
+    /// </summary>
+    public bool ReportsLiveElectricRange { get; init; } = true;
+
     /// <summary>Seeds the history's randomness: each car's readings differ, and stay the same on every start.</summary>
     public required int Seed { get; init; }
 
@@ -48,6 +61,13 @@ internal sealed class DemoCar
     public required double ChargeBelowPercent { get; init; }
 
     public required double ChargeTargetPercent { get; init; }
+
+    /// <summary>
+    /// Every how many home charges one goes unseen, 0 for none: the car charges on a timer while it
+    /// sleeps and is next read when it wakes, with only its own last start and end times to tell
+    /// (#570). The charge history rebuilds such a charge from those.
+    /// </summary>
+    public int UnseenChargeEvery { get; init; }
 
     /// <summary>What the wall box at home gives, in kW.</summary>
     public required double HomeChargerKw { get; init; }
@@ -84,6 +104,12 @@ internal sealed class DemoCar
 
     /// <summary>Days the rear right tyre has been losing air, for the slow-puncture alert; 0 for none.</summary>
     public int SlowLeakDays { get; init; }
+
+    /// <summary>
+    /// Days the 12 V battery has been weakening, its resting voltage sinking a little every day,
+    /// for the 12 V history to show a battery on its way out; 0 for a healthy one.
+    /// </summary>
+    public int AuxBatteryWeakeningDays { get; init; }
 
     /// <summary>The 12 V battery's resting voltage.</summary>
     public required double AuxBatteryVolts { get; init; }

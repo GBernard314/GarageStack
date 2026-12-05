@@ -664,7 +664,7 @@
         "tags": [
           "Authentication"
         ],
-        "summary": "Get current authenticated user",
+        "summary": "Get the signed-in account: its name, how it signed in, when the session ends, and any warnings about how sign-in is set up",
         "responses": {
           "200": {
             "description": "OK",
@@ -694,6 +694,40 @@
         "x-badges": [
           {
             "name": "Read-only token"
+          }
+        ]
+      }
+    },
+    "/api/auth/sessions/sign-out-others": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Sign out every other session of this account, keeping this one (403 auth.noAccount for a session that names no account)",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Not signed in, or the API token is unknown or revoked."
+          },
+          "403": {
+            "description": "`token.readOnly`: An API token can only read; sign in to change anything.\n\n`csrf.originNotAllowed`: sent from a page on an address that is not CORS_ORIGIN.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address; wait a minute and try again."
+          }
+        },
+        "security": [
+          {
+            "session": []
           }
         ]
       }
@@ -1416,6 +1450,7 @@
                   "auxBatteryLowVolt",
                   "lowFuelPercent",
                   "lowEvPercent",
+                  "climateRunMinutes",
                   "vehicleType"
                 ],
                 "type": "object",
@@ -1482,6 +1517,14 @@
                       "number"
                     ],
                     "description": "Charge level a plug-in is warned below, 0 to 100 %; 0 switches the alert off.",
+                    "format": "double"
+                  },
+                  "climateRunMinutes": {
+                    "type": [
+                      "null",
+                      "number"
+                    ],
+                    "description": "How long climate runs when started, 10 to 40 minutes in steps of 10.",
                     "format": "double"
                   },
                   "vehicleType": {
@@ -1638,7 +1681,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PowerTailgateSetting"
+                "$ref": "#/components/schemas/EquipmentSetting"
               }
             }
           },
@@ -1650,7 +1693,98 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PowerTailgateSetting"
+                  "$ref": "#/components/schemas/EquipmentSetting"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Not signed in, or the API token is unknown or revoked."
+          },
+          "403": {
+            "description": "`token.readOnly`: An API token can only read; sign in to change anything.\n\n`csrf.originNotAllowed`: sent from a page on an address that is not CORS_ORIGIN.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "title": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "status": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "detail": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "instance": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "Why, as a code that stays the same between releases, such as trip.changed. detail says it in English."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address; wait a minute and try again."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/vehicles/{vin}/steering-wheel-heating": {
+      "put": {
+        "tags": [
+          "Vehicles"
+        ],
+        "summary": "Say whether the vehicle's steering wheel heating can be switched remotely, which the steering-wheel-heating command needs. Without it the status leaves steeringWheelHeating null",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EquipmentSetting"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EquipmentSetting"
                 }
               }
             }
@@ -1724,7 +1858,7 @@
         "tags": [
           "Vehicles"
         ],
-        "summary": "Get latest telemetry for a vehicle (204 before the car has reported anything). Doors, their windows and a sunroof the car's configuration codes say it lacks are null",
+        "summary": "Get latest telemetry for a vehicle (204 before the car has reported anything). Doors, their windows and a sunroof the car's configuration codes say it lacks are null. A plug-in car (BEV or PHEV) that does not report its distance since the last charge gets it worked out from the odometer, once a charge has been recorded. A car that reports its rated electric range rather than a live one gets it worked out from the state of charge, with electricRangeEstimated set",
         "responses": {
           "200": {
             "description": "OK",
@@ -1769,7 +1903,7 @@
         "tags": [
           "Vehicles"
         ],
-        "summary": "Get the charge sessions in a period (default the last 90 days, at most 366), rebuilt from recorded charging-state transitions, without their power curves",
+        "summary": "Get the charge sessions in a period (default the last 90 days, at most 366), rebuilt from recorded charging-state transitions, and a charge no reading caught from the car's own last start and end times, without their power curves. A finished one that left the battery no fuller (climate run on the plug) is left out",
         "parameters": [
           {
             "name": "from",
@@ -3220,6 +3354,112 @@
         ]
       }
     },
+    "/api/vehicles/{vin}/trips/{id}/unjoin": {
+      "post": {
+        "tags": [
+          "Trips"
+        ],
+        "summary": "Undo a join: put back the two trips as they were just before it, oldest first",
+        "description": "Changes made to the joined trip since the join are lost. Joins undo one at a time, the last first.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TripLogEntry"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API token is unknown or revoked."
+          },
+          "403": {
+            "description": "`token.readOnly`: An API token can only read; sign in to change anything.\n\n`csrf.originNotAllowed`: sent from a page on an address that is not CORS_ORIGIN.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "title": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "status": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "detail": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "instance": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "Why, as a code that stays the same between releases, such as trip.changed. detail says it in English."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address; wait a minute and try again."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/vehicles/{vin}/trips/{id}/elevation": {
       "get": {
         "tags": [
@@ -3962,7 +4202,17 @@
         "tags": [
           "Notifications"
         ],
-        "summary": "Soft-delete all notifications",
+        "summary": "Soft-delete all notifications, or with vehicleId only that car's and those about no car",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
@@ -4203,7 +4453,17 @@
         "tags": [
           "Notifications"
         ],
-        "summary": "Archive all non-archived notifications",
+        "summary": "Archive all non-archived notifications, or with vehicleId only that car's and those about no car",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
@@ -5256,6 +5516,318 @@
         "security": [
           {
             "session": []
+          }
+        ]
+      }
+    },
+    "/api/vehicles/{vin}/climate-run": {
+      "get": {
+        "tags": [
+          "Climate runs"
+        ],
+        "summary": "Get the vehicle's climate run: the one going on, or the last one and why it ended",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClimateRunDto"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Not signed in, or the API token is unknown or revoked."
+          },
+          "429": {
+            "description": "Too many requests from this address; wait a minute and try again."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "apiToken": []
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Read-only token"
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Climate runs"
+        ],
+        "summary": "Start a climate run once climate is on, in place of the vehicle's last one; minutes left out take the vehicle's default",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClimateRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClimateRunDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Not signed in, or the API token is unknown or revoked."
+          },
+          "403": {
+            "description": "`token.readOnly`: An API token can only read; sign in to change anything.\n\n`csrf.originNotAllowed`: sent from a page on an address that is not CORS_ORIGIN.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "title": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "status": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "detail": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "instance": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "Why, as a code that stays the same between releases, such as trip.changed. detail says it in English."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address; wait a minute and try again."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Climate runs"
+        ],
+        "summary": "Stop keeping climate on: the current cycle still runs its course unless climate is switched off",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Not signed in, or the API token is unknown or revoked."
+          },
+          "403": {
+            "description": "`token.readOnly`: An API token can only read; sign in to change anything.\n\n`csrf.originNotAllowed`: sent from a page on an address that is not CORS_ORIGIN.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "title": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "status": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "detail": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "instance": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "Why, as a code that stays the same between releases, such as trip.changed. detail says it in English."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address; wait a minute and try again."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/vehicles/{vin}/climate-run/extend": {
+      "post": {
+        "tags": [
+          "Climate runs"
+        ],
+        "summary": "Keep climate on for another 10 minutes, up to 40 from now; also takes up a run that finished in the last 10",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClimateRunDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the API token is unknown or revoked."
+          },
+          "403": {
+            "description": "`token.readOnly`: An API token can only read; sign in to change anything.\n\n`csrf.originNotAllowed`: sent from a page on an address that is not CORS_ORIGIN.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "title": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "status": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ],
+                      "format": "int32"
+                    },
+                    "detail": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "instance": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "Why, as a code that stays the same between releases, such as trip.changed. detail says it in English."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address; wait a minute and try again."
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-badges": [
+          {
+            "name": "Sends to the car"
           }
         ]
       }
@@ -7019,12 +7591,12 @@
             ],
             "format": "double"
           },
-          "rebuiltFromReport": {
+          "isUnseen": {
             "type": "boolean",
             "default": false
           }
         },
-        "description": "One charge, rebuilt from the telemetry rows around it. The battery kWh figures are the gateway's\ndrivetrain/soc_kwh as reported: MG's nominal 72.5 kWh pack scaled by the state of charge on\nanything but a BEV series the gateway knows, so the browser decides whether to show them.\nThe power curve is fetched separately (ChargeSessionPowerPoint), only for the\nsession someone opens."
+        "description": "One charge, rebuilt from the telemetry rows around it. The battery kWh figures are the gateway's\ndrivetrain/soc_kwh as reported: MG's nominal 72.5 kWh pack scaled by the state of charge on\nanything but a BEV series the gateway knows, so the browser decides whether to show them.\nThe power curve is fetched separately (ChargeSessionPowerPoint), only for the\nsession someone opens. IsUnseen marks a charge no reading caught charging,\nrebuilt from the times the car reported afterwards: its levels are those just before and after\nit, and its power is not known."
       },
       "ChargeSessionPowerPoint": {
         "required": [
@@ -7151,6 +7723,113 @@
           }
         }
       },
+      "ClimateRunDto": {
+        "required": [
+          "mode",
+          "startedAt",
+          "until",
+          "active",
+          "restarts",
+          "nextRestartAt",
+          "endedAt",
+          "endReason",
+          "endDetail"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "description": "The climate mode each restart sends.",
+            "$ref": "#/components/schemas/ClimateScheduleMode"
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "When the run started.",
+            "format": "date-time"
+          },
+          "until": {
+            "type": "string",
+            "description": "When it ends, or ended at the latest.",
+            "format": "date-time"
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Whether it goes on."
+          },
+          "restarts": {
+            "type": "integer",
+            "description": "How many times climate was started again.",
+            "format": "int32"
+          },
+          "nextRestartAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When climate is started again next, or null when the run ends first or is over.",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it ended, or null while it goes on.",
+            "format": "date-time"
+          },
+          "endReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why it ended: finished, stopped, switchedOff, driven, restartFailed or restartUnanswered.",
+                "$ref": "#/components/schemas/ClimateRunEnd"
+              }
+            ]
+          },
+          "endDetail": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The car's reason when it refused to start climate again."
+          }
+        },
+        "description": "A vehicle's climate run."
+      },
+      "ClimateRunEnd": {
+        "enum": [
+          "finished",
+          "stopped",
+          "switchedOff",
+          "driven",
+          "restartFailed",
+          "restartUnanswered",
+          null
+        ]
+      },
+      "ClimateRunRequest": {
+        "required": [
+          "mode",
+          "minutes"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "description": "The climate mode that is on, which each restart sends again: on, blowingonly or front.",
+            "$ref": "#/components/schemas/ClimateScheduleMode"
+          },
+          "minutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How long to keep climate on: 10 to 40, in steps of 10. Left out, the vehicle's default (CLIMATE_RUN_MINUTES, or its own setting).",
+            "format": "int32"
+          }
+        },
+        "description": "A climate run to start."
+      },
       "ClimateScheduleDto": {
         "required": [
           "id",
@@ -7166,6 +7845,7 @@
           "seatRightLevel",
           "onlyBelowC",
           "onlyAboveC",
+          "durationMinutes",
           "nextRunUtc",
           "lastRunAt",
           "lastRunOutcome",
@@ -7231,6 +7911,10 @@
               "number"
             ],
             "format": "double"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "format": "int32"
           },
           "nextRunUtc": {
             "type": [
@@ -7363,9 +8047,16 @@
               "number"
             ],
             "format": "double"
+          },
+          "durationMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         },
-        "description": "A schedule's settings. StartTime is the time of day as HH:mm in TimeZoneId (an IANA time zone,\nsuch as Europe/Amsterdam); Days are ISO weekday numbers (Monday 1 to Sunday 7), and none runs\nthe schedule once."
+        "description": "A schedule's settings. StartTime is the time of day as HH:mm in TimeZoneId (an IANA time zone,\nsuch as Europe/Amsterdam); Days are ISO weekday numbers (Monday 1 to Sunday 7), and none runs\nthe schedule once. DurationMinutes is how long climate stays on: 10 to 40 in steps of 10, 10\nwhen left out."
       },
       "CommutePlaceChange": {
         "required": [
@@ -7637,7 +8328,7 @@
           "tyrePressureFrontRight",
           "tyrePressureRearLeft",
           "tyrePressureRearRight",
-          "batteryVoltage",
+          "batteryVoltageLow",
           "counterTotal"
         ],
         "type": "object",
@@ -7688,7 +8379,7 @@
             ],
             "format": "double"
           },
-          "batteryVoltage": {
+          "batteryVoltageLow": {
             "type": [
               "null",
               "number"
@@ -7710,7 +8401,7 @@
           "distanceKm": {},
           "exteriorTemperature": {}
         },
-        "description": "One local day for the statistics page: the averages of what the car reported that day, and the\nday's total off its energy counter. A value is null when the car reported none of it that day.\n`CounterTotal` is in the counter's own unit: kWh out of the traction battery on a plug-in\ncar, hundredths of a litre of fuel on a plain hybrid (see the frontend's utils/energy).\n`SinceChargeTotal` is the same day read off the since-last-charge counter instead, and\n`CounterUnbacked` says the day counter rose more than that counter allows, which is how\na car whose day counter cannot be trusted shows itself (issue #551). The frontend decides\nwhich of the two to show, because only it knows whether the car plugs in.\n`DistanceKm` is the day's total off the car's distance-of-the-day counter, read the same\nway as `CounterTotal`, so the two pair up into an efficiency for the same stretch of driving.\n`ExteriorTemperature` is the mean of the day's outside temperature readings, in degrees\nCelsius, for weighing that efficiency against the weather."
+        "description": "One local day for the statistics page: the averages of what the car reported that day, and the\nday's total off its energy counter. A value is null when the car reported none of it that day.\n`CounterTotal` is in the counter's own unit: kWh out of the traction battery on a plug-in\ncar, hundredths of a litre of fuel on a plain hybrid (see the frontend's utils/energy).\n`SinceChargeTotal` is the same day read off the since-last-charge counter instead, and\n`CounterUnbacked` says the day counter rose more than that counter allows, which is how\na car whose day counter cannot be trusted shows itself (issue #551). The frontend decides\nwhich of the two to show, because only it knows whether the car plugs in.\n`DistanceKm` is the day's total off the car's distance-of-the-day counter, read the same\nway as `CounterTotal`, so the two pair up into an efficiency for the same stretch of driving.\n`ExteriorTemperature` is the mean of the day's outside temperature readings, in degrees\nCelsius, for weighing that efficiency against the weather.\n`BatteryVoltageLow` is the 12 V battery's lowest reading of the day with the engine off,\nin volts: its health. While the car drives, its DC-DC converter holds the 12 V battery near\n14 V whatever state it is in, so those readings are left out (charging only lifts it, so a\nlowest reading leaves those out by itself). Null for a day the car reported none parked."
       },
       "DawarichStatusResponse": {
         "required": [
@@ -7909,8 +8600,28 @@
               "null",
               "boolean"
             ]
+          },
+          "fuelLevelPercent": {},
+          "tyrePressureFrontLeft": {},
+          "tyrePressureFrontRight": {},
+          "tyrePressureRearLeft": {},
+          "tyrePressureRearRight": {},
+          "batteryVoltage": {},
+          "chargingType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "chargingPowerKw": {},
+          "driving": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
-        }
+        },
+        "description": "What the Demo Controls change on one demo car. Every field is optional: a field left out keeps\nits value. Metric, like the telemetry it stands in for: temperatures in °C, tyres in bar, the\n12 V battery in volts, the charger's power in kW. ChargingType takes \"AC\" or \"DC\". Driving true\nputs the car on the road (engine on, unplugged, moving), false parks it. Starting a charge plugs\nthe cable in, and pulling the cable ends the charge."
       },
       "ElevationReading": {
         "required": [
@@ -7929,6 +8640,18 @@
           }
         },
         "description": "The height above sea level the car's GPS reported at one moment, in metres."
+      },
+      "EquipmentSetting": {
+        "required": [
+          "enabled"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "description": "Whether the vehicle has the equipment, as the user says: it wins over what the car's codes report."
       },
       "GatewayStatus": {
         "required": [
@@ -8441,19 +9164,42 @@
       "MeResponse": {
         "required": [
           "username",
-          "expiresAtUtc"
+          "expiresAtUtc",
+          "signInMethod",
+          "providerName",
+          "notices"
         ],
         "type": "object",
         "properties": {
           "username": {
-            "type": "string"
+            "type": "string",
+            "description": "The name to show: from the password login, or the provider's most readable claim."
           },
           "expiresAtUtc": {
             "type": [
               "null",
               "string"
             ],
+            "description": "When the session ends; the session cannot be renewed, so this is when the next sign-in is due.",
             "format": "date-time"
+          },
+          "signInMethod": {
+            "type": "string",
+            "description": "\"password\", \"oidc\" or, for a request made with an API token, \"token\"."
+          },
+          "providerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The identity provider's name, for an OIDC session only."
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Codes for weaknesses in how sign-in is set up: sharedMgPassword, oidcOpenAccess, passwordLoginAlongsideOidc."
           }
         }
       },
@@ -8815,18 +9561,6 @@
           }
         }
       },
-      "PowerTailgateSetting": {
-        "required": [
-          "enabled"
-        ],
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "type": "boolean"
-          }
-        },
-        "description": "Whether the vehicle has a power tailgate, as the user says: it wins over what the car's codes report."
-      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -8900,6 +9634,18 @@
             ],
             "items": {
               "type": "string"
+            }
+          },
+          "excludedCategoriesByVehicle": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           }
         }
@@ -9395,6 +10141,14 @@
               "number"
             ],
             "format": "double"
+          },
+          "mileageSinceLastChargeCalculated": {
+            "type": "boolean",
+            "description": "True when the distance since the last charge was worked out from the odometer rather than reported by the car. Only the current-state view sets it; it is not stored, merged or exported."
+          },
+          "electricRangeEstimated": {
+            "type": "boolean",
+            "description": "True when the electric range was worked out from the state of charge, as the car reports\nits rated range rather than a live one (see RatedElectricRange). Only\nthe current-state view sets it; it is not stored, merged or exported."
           },
           "hvVoltage": {
             "type": [
@@ -9994,7 +10748,15 @@
             ],
             "format": "date-time"
           },
-          "counterUsed": {}
+          "counterUsed": {},
+          "isJoined": {
+            "type": "boolean",
+            "default": false
+          },
+          "isUnseen": {
+            "type": "boolean",
+            "default": false
+          }
         },
         "description": "One line of the trip log: a saved trip without its fixes, plus what the driver recorded about\nit. A place is null until it has been looked up."
       },
@@ -10409,7 +11171,7 @@
             ]
           }
         },
-        "description": "What the footer shows: whether a newer release exists, and where to read about it."
+        "description": "What the menu shows: whether a newer release exists, and where to read about it."
       },
       "UpdateMaintenanceItemRequest": {
         "required": [
@@ -10555,6 +11317,13 @@
             ],
             "description": "Whether the car has a power tailgate, so the boot can be opened and closed remotely rather\nthan only unlatched, as the user set it. Null while the user never did: then the car's codes\ndecide (see bool VehicleEquipment.HasPowerTailgate(Vehicle v)), which few cars send,\nand the gateway sends the command to any car (one without a power tailgate refuses it)."
           },
+          "hasSteeringWheelHeating": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the steering wheel heating can be switched remotely, as the user set it. Null while\nthe user never did: then the car's codes decide (see\nbool VehicleEquipment.HasSteeringWheelHeating(Vehicle v)), and a car without the code\nkeeps the control. The gateway sends the command to any car; one without it refuses."
+          },
           "settings": {
             "oneOf": [
               {
@@ -10626,7 +11395,9 @@
           "vehicleTypeOverride",
           "hvBatteryCapacityKwh",
           "supportsTargetSoc",
-          "hasPowerTailgate"
+          "hasPowerTailgate",
+          "seatHeatingMaxLevel",
+          "hasSteeringWheelHeating"
         ],
         "type": "object",
         "properties": {
@@ -10674,9 +11445,16 @@
           },
           "hasPowerTailgate": {
             "type": "boolean"
+          },
+          "seatHeatingMaxLevel": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasSteeringWheelHeating": {
+            "type": "boolean"
           }
         },
-        "description": "A vehicle as the list endpoint returns it. `VehicleType` is the drivetrain detected from\nthe vehicle's reported hardware version (hev, phev, bev, or unknown while nothing has reported\none), served here so every client reads the same answer instead of parsing it themselves.\n`VehicleTypeOverride` is the type set in the vehicle's settings, null when the detected\none stands. `HvBatteryCapacityKwh` rides along for the same reason: it decides how a\nclient turns a state of charge into kWh. It is the car's own setting, else the deployment's,\nand null when neither says.\n`SupportsTargetSoc` says whether the car takes a charge target, by the gateway's own test.\n`HasPowerTailgate` says whether the boot can be opened and closed: what the user set, else\nwhat the car's codes report."
+        "description": "A vehicle as the list endpoint returns it. `VehicleType` is the drivetrain detected from\nthe vehicle's reported hardware version (hev, phev, bev, or unknown while nothing has reported\none), served here so every client reads the same answer instead of parsing it themselves.\n`VehicleTypeOverride` is the type set in the vehicle's settings, null when the detected\none stands. `HvBatteryCapacityKwh` rides along for the same reason: it decides how a\nclient turns a state of charge into kWh. It is the car's own setting, else the deployment's,\nand null when neither says.\n`SupportsTargetSoc` says whether the car takes a charge target, by the gateway's own test.\n`HasPowerTailgate` says whether the boot can be opened and closed: what the user set, else\nwhat the car's codes report.\n`SeatHeatingMaxLevel` is the highest level the front seats' heating can be switched to\nremotely: 3, 1 for a car that only switches it on and off, and 0 when it cannot be switched.\n`HasSteeringWheelHeating` says whether the steering wheel heating can be switched remotely:\nwhat the user set, else what the car's codes report."
       },
       "VehicleSettings": {
         "type": "object",
@@ -10745,6 +11523,14 @@
             "description": "Charge level in percent a plug-in is warned below (LOW_EV_PERCENT).",
             "format": "double"
           },
+          "climateRunMinutes": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "How long climate runs when started, in minutes (CLIMATE_RUN_MINUTES): 10 to 40, in steps of 10.",
+            "format": "double"
+          },
           "vehicleType": {
             "type": [
               "null",
@@ -10783,6 +11569,7 @@
           "auxBatteryLowVolt",
           "lowFuelPercent",
           "lowEvPercent",
+          "climateRunMinutes",
           "vehicleType"
         ],
         "type": "object",
@@ -10851,6 +11638,14 @@
             "description": "Charge level a plug-in is warned below, 0 to 100 %; 0 switches the alert off.",
             "format": "double"
           },
+          "climateRunMinutes": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "How long climate runs when started, 10 to 40 minutes in steps of 10.",
+            "format": "double"
+          },
           "vehicleType": {
             "type": [
               "null",
@@ -10871,6 +11666,7 @@
           "isCharging",
           "chargerConnected",
           "mileageSinceLastCharge",
+          "mileageSinceLastChargeCalculated",
           "hvSocKwh",
           "hvTotalCapacityKwh",
           "hvVoltage",
@@ -10993,6 +11789,9 @@
               "number"
             ],
             "format": "double"
+          },
+          "mileageSinceLastChargeCalculated": {
+            "type": "boolean"
           },
           "hvSocKwh": {
             "type": [
@@ -11489,8 +12288,12 @@
       "description": "A calendar feed (iCalendar) of the APK, maintenance due dates and climate schedules, opened by the token in its address. The link is made and stopped from a signed-in session."
     },
     {
+      "name": "Climate runs",
+      "description": "Climate kept on longer than the car's own 10 minutes: the Worker starts it again each time a cycle runs out."
+    },
+    {
       "name": "Climate schedules",
-      "description": "Climate runs the Worker starts at set times on set days."
+      "description": "Climate the Worker switches on at set times on set days."
     },
     {
       "name": "Commute places",

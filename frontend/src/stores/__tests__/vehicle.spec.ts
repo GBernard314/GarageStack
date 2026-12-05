@@ -16,6 +16,7 @@ import type {
   VehicleSettings,
   VehicleSettingsValues,
 } from '@/services/vehicleApi'
+import type { Equipment } from '@/utils/equipment'
 
 const { noSettings } = vi.hoisted(() => ({
   noSettings: {
@@ -27,6 +28,7 @@ const { noSettings } = vi.hoisted(() => ({
     auxBatteryLowVolt: null,
     lowFuelPercent: null,
     lowEvPercent: null,
+    climateRunMinutes: null,
     vehicleType: null,
   },
 }))
@@ -45,9 +47,9 @@ vi.mock('@/services/vehicleApi', () => ({
     updateSettings: vi
       .fn<(vin: string, changes: Partial<VehicleSettingsValues>) => Promise<VehicleSettings>>()
       .mockResolvedValue({ values: noSettings, defaults: noSettings }),
-    setPowerTailgate: vi
-      .fn<(vin: string, enabled: boolean) => Promise<{ enabled: boolean }>>()
-      .mockImplementation((_vin, enabled) => Promise.resolve({ enabled })),
+    setEquipment: vi
+      .fn<(vin: string, equipment: Equipment, enabled: boolean) => Promise<{ enabled: boolean }>>()
+      .mockImplementation((_vin, _equipment, enabled) => Promise.resolve({ enabled })),
   },
 }))
 
@@ -63,6 +65,8 @@ function vehicle(vehicleType: Vehicle['vehicleType']): Vehicle {
     hvBatteryCapacityKwh: null,
     supportsTargetSoc: false,
     hasPowerTailgate: false,
+    seatHeatingMaxLevel: 3,
+    hasSteeringWheelHeating: true,
   }
 }
 
@@ -89,7 +93,7 @@ describe('useVehicleStore - detectedVehicleType', () => {
   })
 })
 
-describe('useVehicleStore - setPowerTailgate', () => {
+describe('useVehicleStore - setEquipment', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
   })
@@ -98,11 +102,21 @@ describe('useVehicleStore - setPowerTailgate', () => {
     const store = useVehicleStore()
     store.vehicles = [vehicle('bev')]
 
-    await store.setPowerTailgate('FAKEVN00000000001', true)
+    await store.setEquipment('FAKEVN00000000001', 'powerTailgate', true)
 
-    expect(vehicleApi.setPowerTailgate).toHaveBeenCalledWith('FAKEVN00000000001', true)
+    expect(vehicleApi.setEquipment).toHaveBeenCalledWith('FAKEVN00000000001', 'powerTailgate', true)
     expect(store.activeVehicle?.hasPowerTailgate).toBe(true)
     expect(vehicleApi.list).not.toHaveBeenCalled()
+  })
+
+  it('updates only the field of the equipment saved', async () => {
+    const store = useVehicleStore()
+    store.vehicles = [vehicle('bev')]
+
+    await store.setEquipment('FAKEVN00000000001', 'steeringWheelHeating', false)
+
+    expect(store.activeVehicle?.hasSteeringWheelHeating).toBe(false)
+    expect(store.activeVehicle?.hasPowerTailgate).toBe(false)
   })
 })
 
@@ -303,6 +317,8 @@ describe('useVehicleStore - fetchVehicles', () => {
         hvBatteryCapacityKwh: null,
         supportsTargetSoc: false,
         hasPowerTailgate: false,
+        seatHeatingMaxLevel: 3,
+        hasSteeringWheelHeating: true,
       },
     ])
     const store = useVehicleStore()
@@ -812,5 +828,50 @@ describe('useVehicleStore - choosing a car', () => {
     expect(store.dailyStats).toEqual([own])
     expect(store.trips).toEqual([])
     expect(store.tripSummaries).toEqual([])
+  })
+
+  // A failure for the previous car is dropped as its answer is: the new car's page loaded fine.
+  it("shows no error for the previous car's request that fails last", async () => {
+    const store = useVehicleStore()
+    store.vehicles = [first, second]
+    const late: Array<() => void> = []
+    function failsSlowly(fn: (...args: never[]) => Promise<unknown>) {
+      vi.mocked(fn).mockImplementationOnce(
+        () => new Promise((_, reject) => late.push(() => reject(new Error('timed out')))),
+      )
+    }
+    failsSlowly(vehicleApi.status)
+    failsSlowly(vehicleApi.dailyStats)
+    failsSlowly(vehicleApi.trips)
+    failsSlowly(vehicleApi.latestTrip)
+    failsSlowly(vehicleApi.tripSummaries)
+
+    const pending = [
+      store.fetchStatus(first.vin),
+      store.fetchDailyStats(first.vin, '2026-11-21', '2026-11-21'),
+      store.fetchTrips(first.vin),
+      store.fetchLatestTrip(first.vin),
+      store.fetchTripSummaries(first.vin),
+    ]
+    store.selectVehicle(second.vin)
+    late.forEach((fail) => fail())
+    await Promise.all(pending)
+
+    expect(store.statusError).toBeNull()
+    expect(store.dailyStatsError).toBeNull()
+    expect(store.tripsError).toBeNull()
+    expect(store.latestTripError).toBeNull()
+    expect(store.tripSummariesError).toBeNull()
+  })
+
+  it("still shows the shown car's own failure", async () => {
+    const store = useVehicleStore()
+    store.vehicles = [first, second]
+    store.selectVehicle(second.vin)
+    vi.mocked(vehicleApi.dailyStats).mockRejectedValueOnce(new Error('timed out'))
+
+    await store.fetchDailyStats(second.vin, '2026-11-21', '2026-11-21')
+
+    expect(store.dailyStatsError?.message).toBe('timed out')
   })
 })

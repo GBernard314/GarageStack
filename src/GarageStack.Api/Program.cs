@@ -58,6 +58,9 @@ try
         // Demo mode's gateway carries commands out on the demo car and answers them.
         builder.Services.AddSingleton<IMqttPublisher>(sp => ActivatorUtilities.CreateInstance<DemoCommandPublisher>(
             sp, (DemoTelemetryRepository)sp.GetRequiredService<ITelemetryRepository>()));
+        // Without a Worker, climate runs are kept going here.
+        builder.Services.AddHostedService(sp => ActivatorUtilities.CreateInstance<DemoClimateRunClock>(
+            sp, (DemoTelemetryRepository)sp.GetRequiredService<ITelemetryRepository>()));
     }
     else
     {
@@ -70,6 +73,10 @@ try
         builder.Services.AddSingleton<VehicleCommandRequestHandler>();
         builder.Services.AddHostedService<TelemetryNotificationService>();
         builder.Services.AddHostedService<HomeAssistantPublisher>();
+        // The gateway's refresh periods, when the configuration sets any (GATEWAY_REFRESH_*).
+        builder.Services.AddSingleton<IRetainedMqttPublisher>(sp => sp.GetRequiredService<MqttPublisher>());
+        builder.Services.AddSingleton(GatewayRefreshOptions.From(builder.Configuration));
+        builder.Services.AddHostedService<GatewayRefreshPublisher>();
     }
     var releaseVersion = ReleaseVersion.Of(typeof(ApiEntryPoint).Assembly);
     builder.Services.AddGarageStackOpenApi(releaseVersion);
@@ -97,12 +104,13 @@ try
     builder.Services.AddScoped<VehicleFactsService>();
     builder.Services.AddSingleton<VehicleCommandGate>();
     builder.Services.AddSingleton<VehicleCommandSender>();
+    builder.Services.AddSingleton<ClimateRunBroadcaster>();
     builder.Services.AddSingleton<GatewaySignInMonitor>();
 
     builder.Services.AddSignalR();
     builder.Services.AddGarageStackHealthChecks(isDemoMode);
 
-    // Asks GitHub once a day for the latest release, for the footer's update notice.
+    // Asks GitHub once a day for the latest release, for the menu's update notice.
     builder.Services.AddHttpClient(GitHubReleaseClient.HttpClientName, client =>
     {
         client.DefaultRequestHeaders.UserAgent.ParseAdd(UpstreamHttp.UserAgent);
@@ -134,7 +142,8 @@ try
                 scope.ServiceProvider.GetRequiredService<RdwOptions>().Enabled,
                 scope.ServiceProvider.GetRequiredService<DemoOptions>());
         else
-            await db.Database.MigrateAsync();
+            await DatabaseStartup.RunWhenReadyAsync(
+                db.Database.MigrateAsync, app.Logger, app.Services.GetRequiredService<TimeProvider>());
     }
 
     app.UseExceptionHandler();
@@ -179,6 +188,7 @@ try
     app.MapNotificationEndpoints();
     app.MapMaintenanceEndpoints();
     app.MapClimateScheduleEndpoints();
+    app.MapClimateRunEndpoints();
     app.MapCommutePlaceEndpoints();
     app.MapRdwEndpoints();
     app.MapDawarichEndpoints();

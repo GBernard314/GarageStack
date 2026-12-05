@@ -26,13 +26,36 @@
             GarageStack runs in Docker on any 64-bit machine: a PC, a NAS, a home server or a
             Raspberry Pi 4 or 5.
           </p>
-          <nav class="chips" aria-label="On this page">
-            <a href="#before">Before you start</a>
-            <a href="#all-in-one">One container</a>
-            <a href="#compose">Docker Compose</a>
-            <a href="#unraid">Unraid</a>
-            <a href="#after">After installing</a>
-            <a href="#docs">Documentation</a>
+          <nav class="page-toc" aria-labelledby="toc-title">
+            <p id="toc-title" class="eyebrow page-toc-title">On this page</p>
+            <a href="#before">
+              <svg class="icon" aria-hidden="true">
+                <use href="assets/icons.svg#clipboard-check" />
+              </svg>
+              <span>Before you start</span>
+            </a>
+            <a href="#all-in-one">
+              <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#cube" /></svg>
+              <span>One container</span>
+            </a>
+            <a href="#compose">
+              <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#docker" /></svg>
+              <span>Docker Compose</span>
+            </a>
+            <a href="#unraid">
+              <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#box-open" /></svg>
+              <span>Unraid</span>
+            </a>
+            <a href="#after">
+              <svg class="icon" aria-hidden="true">
+                <use href="assets/icons.svg#circle-check" />
+              </svg>
+              <span>After installing</span>
+            </a>
+            <a href="#docs">
+              <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#book" /></svg>
+              <span>Documentation</span>
+            </a>
           </nav>
         </div>
       </header>
@@ -98,8 +121,8 @@
               <code>br</code>. <code>CORS_ORIGIN</code> is the address you open in your browser.
             </li>
             <li>
-              Open port 8080 and sign in with your MG login, or set <code>AUTH_USERNAME</code> and
-              <code>AUTH_PASSWORD</code>, or
+              Open port 8080 and sign in with your MG login, or better, set
+              <code>AUTH_USERNAME</code> and <code>AUTH_PASSWORD</code> to a login of its own, or
               <a
                 href="https://github.com/joszz/GarageStack/blob/main/documentation/AUTHENTICATION.md"
                 >single sign-on</a
@@ -245,6 +268,20 @@ cp .env.example .env</code></pre>
                 ></span>
                 <span class="link-card-title">Configuration</span>
                 <span class="text-muted">Every setting, with its default.</span>
+              </a>
+            </li>
+            <li>
+              <a
+                class="card link-card"
+                href="https://github.com/joszz/GarageStack/blob/main/documentation/TROUBLESHOOTING.md"
+              >
+                <span class="icon-tile"
+                  ><svg aria-hidden="true"><use href="assets/icons.svg#wrench" /></svg
+                ></span>
+                <span class="link-card-title">Troubleshooting</span>
+                <span class="text-muted"
+                  >No data, a failed MG sign-in, or a missing trip or charge.</span
+                >
               </a>
             </li>
             <li>

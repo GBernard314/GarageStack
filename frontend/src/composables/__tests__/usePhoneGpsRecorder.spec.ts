@@ -27,6 +27,8 @@ const car: Vehicle = {
   hvBatteryCapacityKwh: null,
   supportsTargetSoc: false,
   hasPowerTailgate: false,
+  seatHeatingMaxLevel: 3,
+  hasSteeringWheelHeating: true,
 }
 
 type Success = (position: GeolocationPosition) => void

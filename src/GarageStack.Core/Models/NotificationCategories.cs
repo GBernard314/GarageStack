@@ -27,6 +27,12 @@ public static class NotificationCategories
     public const string VehicleMessage = "vehicle-message";
     // A climate schedule started climate, or could not.
     public const string ClimateSchedule = "climate-schedule";
+    // What the user switches climate run notifications off as: the categories below.
+    public const string ClimateRun = "climate-run";
+    // Climate was to be kept on longer, but the car would not start it again.
+    public const string ClimateRunFailed = ClimateRun + "-failed";
+    // Climate stops for good in a couple of minutes; the notification offers to extend it.
+    public const string ClimateRunEnding = ClimateRun + "-ending";
     public const string Low12V = "low-12v";
     public const string LowFuel = "low-fuel";
     // The gateway could not sign in to the MG account, so no data arrives until it can.
@@ -89,7 +95,7 @@ public static class NotificationCategories
     public static readonly IReadOnlySet<string> Groups = new HashSet<string>(StringComparer.Ordinal)
     {
         LowTyre, HighTyre, SlowPuncture, LowEv, ChargingComplete, ChargingInterrupted, EngineStart, UnlockedParked, DoorsOpenParked,
-        WindowsOpenParked, MovedParked, VehicleMessage, ClimateSchedule, Low12V, LowFuel, GatewayLogin, DataStale,
+        WindowsOpenParked, MovedParked, VehicleMessage, ClimateSchedule, ClimateRun, Low12V, LowFuel, GatewayLogin, DataStale,
         PlaceArrival, PlaceDeparture, Maintenance, Rdw, WeeklySummary, MonthlySummary,
     };
 
@@ -105,8 +111,8 @@ public static class NotificationCategories
 
     /// <summary>
     /// The type <paramref name="category"/> is switched off as: itself, "maintenance" for the
-    /// per-item maintenance categories, or "rdw" for the RDW ones. Mirrors notificationCategoryId
-    /// in the frontend.
+    /// per-item maintenance categories, "rdw" for the RDW ones, or "climate-run" for the climate
+    /// run ones. Mirrors notificationCategoryId in the frontend.
     /// </summary>
     public static string? GroupOf(string? category) =>
         category switch
@@ -114,6 +120,7 @@ public static class NotificationCategories
             null => null,
             _ when category.StartsWith(Maintenance + "-", StringComparison.Ordinal) => Maintenance,
             _ when category.StartsWith(Rdw + "-", StringComparison.Ordinal) => Rdw,
+            _ when category.StartsWith(ClimateRun + "-", StringComparison.Ordinal) => ClimateRun,
             _ when Groups.Contains(category) => category,
             _ => null,
         };
@@ -122,13 +129,20 @@ public static class NotificationCategories
     /// Whether a device that switched off <paramref name="excludedGroups"/>, and switched on
     /// <paramref name="includedGroups"/>, wants a <paramref name="category"/> notification. One
     /// without a known type always goes out: the checklist offers no way to switch it off. An
-    /// opt-in type goes out only once switched on.
+    /// opt-in type goes out only once switched on. <paramref name="excludedForVehicle"/> is what
+    /// the device also switched off for the car the notification is about, or null when it names
+    /// no car: a type in either list stays out, so a type is wanted for a car only when neither
+    /// the device nor that car has it off.
     /// </summary>
     public static bool IsWanted(
-        string? category, IReadOnlyCollection<string> excludedGroups, IReadOnlyCollection<string>? includedGroups = null) =>
+        string? category,
+        IReadOnlyCollection<string> excludedGroups,
+        IReadOnlyCollection<string>? includedGroups = null,
+        IReadOnlyCollection<string>? excludedForVehicle = null) =>
         GroupOf(category) switch
         {
             null => true,
+            var group when excludedForVehicle?.Contains(group) == true => false,
             var group when OptInGroups.Contains(group) => includedGroups?.Contains(group) == true,
             var group => !excludedGroups.Contains(group),
         };
