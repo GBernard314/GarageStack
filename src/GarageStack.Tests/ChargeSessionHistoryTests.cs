@@ -163,6 +163,18 @@ public class ChargeSessionHistoryTests
     }
 
     [Fact]
+    public void Build_DoesNotRebuildAPairOlderThanTheFirstReading()
+    {
+        var after = Reading(30, soc: 82, type: "1", hv: 52.97) with
+        {
+            ChargingLastStartAt = T0.AddMinutes(-17),
+            ChargingLastEndAt = T0.AddMinutes(-1),
+        };
+
+        Assert.Empty(ChargeSessionHistory.Build([after]));
+    }
+
+    [Fact]
     public void Build_DoesNotRebuildWhenAnObservedSessionSeparatesTheBeforeReadingAndReportedStart()
     {
         var before = Reading(-20, charging: true, soc: 35, hv: 22.78) with
